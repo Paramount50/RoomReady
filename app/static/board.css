@@ -104,6 +104,15 @@ h1 { margin: 0; font-size: clamp(30px, 4vw, 40px); letter-spacing: -.04em; line-
 button:disabled, input:disabled { cursor: wait; opacity: .62; }
 .action-message { min-height: 18px; margin: 10px 0 0; color: var(--muted); font-size: 12px; }
 .action-message.error { color: #a33d34; }
+.guest-shell { max-width: 620px; padding-top: 48px; }
+.back-link { color: var(--green); font-size: 14px; font-weight: 650; text-decoration: none; }
+.guest-card { margin-top: 24px; padding: 28px; border: 1px solid var(--line); border-radius: 18px; background: white; }
+.guest-card h1 { margin-bottom: 10px; }
+.guest-card label { display: block; margin: 24px 0 8px; font-size: 14px; font-weight: 700; }
+.guest-card textarea { width: 100%; min-height: 150px; padding: 12px; resize: vertical; border: 1px solid #cfd9d1; border-radius: 10px; font: inherit; line-height: 1.5; }
+.character-count { margin: 6px 0 14px; color: var(--muted); font-size: 12px; text-align: right; }
+.guest-card .primary-button { width: 100%; }
+.guest-card #guest-status { min-height: 22px; margin: 12px 0 0; color: var(--muted); font-size: 13px; }
 
 @media (max-width: 760px) {
   .page-shell { padding: 29px 16px 44px; }

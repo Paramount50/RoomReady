@@ -29,6 +29,12 @@ CREATE TABLE IF NOT EXISTS guest_requests (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+ALTER TABLE guest_requests ADD COLUMN IF NOT EXISTS submission_id UUID;
+ALTER TABLE guest_requests ADD COLUMN IF NOT EXISTS classification JSONB;
+UPDATE guest_requests SET status = 'review' WHERE status = 'open';
+CREATE UNIQUE INDEX IF NOT EXISTS guest_requests_submission_id_unique
+    ON guest_requests (submission_id);
+
 CREATE TABLE IF NOT EXISTS room_notes (
     id SERIAL PRIMARY KEY,
     room_id INTEGER NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
