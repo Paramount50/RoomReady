@@ -15,6 +15,8 @@ const roomDialog = document.querySelector("#room-dialog");
 const roomDetails = document.querySelector("#room-details");
 const notificationPanel = document.querySelector("#ai-notification-panel");
 const notificationStatus = document.querySelector("#ai-notification-status");
+const notificationToggle = document.querySelector("#ai-notification-toggle");
+const notificationContent = document.querySelector("#ai-notification-content");
 const notificationList = document.querySelector("#ai-notification-list");
 const notificationRetry = document.querySelector("#ai-notification-retry");
 const reviewStatus = document.querySelector("#review-status");
@@ -27,6 +29,7 @@ let hasLoaded = false;
 let saving = false;
 let loadingNotifications = false;
 let acknowledgingNotification = false;
+let notificationsExpanded = false;
 
 function setBoardMessage(message, isError = false, canRetry = false) {
   boardMessage.textContent = message;
@@ -40,7 +43,18 @@ function roomSubtitle(room) {
   }
   if (room.current_open_turnover_task) return "Cleaner needed";
   if (room.status === "dirty") return "Cleaning in progress";
-  return room.status === "occupied" ? "Guest in room" : "Ready for next guest";
+  if (room.status === "occupied") return "Guest in room";
+  const arrivalDate = room.arrival_priority?.arrival_date;
+  return arrivalDate ? `Guest arriving ${formatArrivalDate(arrivalDate)}` : "";
+}
+
+function formatArrivalDate(value, includeYear = false) {
+  const [year, month, day] = value.split("-").map(Number);
+  return new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    ...(includeYear ? { year: "numeric" } : {}),
+  }).format(new Date(year, month - 1, day));
 }
 
 function renderBoard() {
@@ -74,9 +88,10 @@ function renderBoard() {
         const priority = room.arrival_priority?.is_today
           ? '<span class="arrival-tag">Arrives today</span>'
           : "";
+        const subtitle = roomSubtitle(room);
         row.innerHTML = `
           <span><span class="room-number">Room ${room.room_number}</span>
-          <span class="room-subtitle">${escapeHtml(roomSubtitle(room))}</span></span>
+          ${subtitle ? `<span class="room-subtitle">${escapeHtml(subtitle)}</span>` : ""}</span>
           <span class="row-meta">${priority}<span class="row-chevron" aria-hidden="true">›</span></span>`;
         row.addEventListener("click", () => openRoom(room.room_number));
         list.append(row);
@@ -123,10 +138,16 @@ async function loadAiNotifications() {
     if (!response.ok) throw new Error(await responseError(response));
     const notifications = await response.json();
     notificationPanel.hidden = notifications.length === 0;
+    notificationPanel.classList.remove("has-error");
     notificationStatus.classList.remove("error");
     notificationStatus.textContent = notifications.length
-      ? `${notifications.length} new AI update${notifications.length === 1 ? "" : "s"} need attention.`
+      ? `${notifications.length} new guest update${notifications.length === 1 ? "" : "s"}`
       : "";
+    if (notifications.length === 0) notificationsExpanded = false;
+    notificationToggle.hidden = notifications.length === 0;
+    notificationToggle.textContent = notificationsExpanded ? "Hide" : "View";
+    notificationToggle.setAttribute("aria-expanded", String(notificationsExpanded));
+    notificationContent.hidden = !notificationsExpanded;
     notificationList.innerHTML = notifications.map((item) => {
       const classification = item.classification || {};
       const work = [
@@ -146,8 +167,11 @@ async function loadAiNotifications() {
     });
   } catch (error) {
     notificationPanel.hidden = false;
-    notificationStatus.textContent = `Could not check for AI updates: ${error.message}`;
+    notificationPanel.classList.add("has-error");
+    notificationStatus.textContent = "Could not check guest updates.";
     notificationStatus.classList.add("error");
+    notificationToggle.hidden = true;
+    notificationContent.hidden = true;
     notificationRetry.hidden = false;
   } finally {
     loadingNotifications = false;
@@ -323,7 +347,7 @@ function renderRoomDetails(room) {
       </section>
       <section class="detail-section">
         <h3>Next guest</h3>
-        <p>${arrivalDate ? escapeHtml(arrivalDate) : "Set an arrival date."}${room.arrival_priority?.is_today ? " · Arrives today" : ""}</p>
+        <p>${arrivalDate ? `Guest arriving ${escapeHtml(formatArrivalDate(arrivalDate, true))}${room.arrival_priority?.is_today ? " · Arrives today" : ""}` : "No guest arrival scheduled."}</p>
         <form id="arrival-form" class="action-form detail-form">
           <input id="arrival-date" name="arrival_date" type="date" aria-label="Arrival date" value="${arrivalDate || ""}" required>
           <button class="secondary-action" data-action="arrival" type="submit">Save date</button>
@@ -433,6 +457,12 @@ retryButton.addEventListener("click", loadRooms);
 refreshButton.addEventListener("click", loadRooms);
 reviewRetry.addEventListener("click", loadReviewRequests);
 notificationRetry.addEventListener("click", loadAiNotifications);
+notificationToggle.addEventListener("click", () => {
+  notificationsExpanded = !notificationsExpanded;
+  notificationContent.hidden = !notificationsExpanded;
+  notificationToggle.textContent = notificationsExpanded ? "Hide" : "View";
+  notificationToggle.setAttribute("aria-expanded", String(notificationsExpanded));
+});
 loadRooms();
 loadReviewRequests();
 loadAiNotifications();
