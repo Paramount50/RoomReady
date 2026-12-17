@@ -2,6 +2,7 @@
 
 from typing import Annotated, Any
 from pathlib import Path as FilePath
+from uuid import UUID
 
 from fastapi import FastAPI, Path as ApiPath
 from fastapi.staticfiles import StaticFiles
@@ -19,6 +20,10 @@ from app.room_operations import (
     list_rooms,
 )
 from app.web import web_router
+from app.guest_requests import (
+    RequestConflict, RequestNotFound, complete_guest_task, list_review_requests,
+    resolve_request, submit_request,
+)
 
 app = FastAPI(title="RoomReady", version="0.2.0")
 app.mount(
@@ -27,6 +32,28 @@ app.mount(
     name="static",
 )
 app.include_router(web_router)
+
+
+class GuestMessage(BaseModel):
+    room_number: int = Field(gt=0)
+    submission_id: UUID
+    message: str = Field(min_length=1, max_length=1500)
+
+
+class RequestResolution(BaseModel):
+    action: str = Field(pattern="^(task|note|both|close)$")
+    tasks: list[str] = Field(default_factory=list)
+    notes: list[str] = Field(default_factory=list)
+
+
+@app.exception_handler(RequestNotFound)
+def request_not_found_handler(_request: Any, error: RequestNotFound) -> JSONResponse:
+    return JSONResponse(status_code=404, content={"detail": str(error)})
+
+
+@app.exception_handler(RequestConflict)
+def request_conflict_handler(_request: Any, error: RequestConflict) -> JSONResponse:
+    return JSONResponse(status_code=409, content={"detail": str(error)})
 
 
 class CleanerAssignment(BaseModel):
@@ -74,6 +101,26 @@ def health() -> dict[str, str]:
 @app.get("/api/rooms")
 def get_rooms() -> list[dict[str, Any]]:
     return list_rooms()
+
+
+@app.post("/api/guest-requests")
+def create_guest_request(request: GuestMessage) -> dict[str, Any]:
+    return submit_request(request.room_number, request.submission_id, request.message)
+
+
+@app.get("/api/guest-requests/review")
+def get_review_requests() -> list[dict[str, Any]]:
+    return list_review_requests()
+
+
+@app.post("/api/guest-requests/{request_id}/resolve")
+def resolve_guest_request(request_id: int, resolution: RequestResolution) -> dict[str, Any]:
+    return resolve_request(request_id, resolution.action, resolution.tasks, resolution.notes)
+
+
+@app.post("/api/guest-tasks/{task_id}/complete")
+def complete_guest_task_route(task_id: int) -> dict[str, Any]:
+    return complete_guest_task(task_id)
 
 
 @app.post("/api/rooms/{room_number}/checkout")

@@ -17,6 +17,8 @@ notepad .env
 
 Edit `.env` and replace `your_password` with the password for your local PostgreSQL `postgres` role. The example URL assumes PostgreSQL listens on `localhost:5432`.
 
+Optional request classification: set `GEMINI_API_KEY` in `.env` to enable Gemini `gemini-3.5-flash-lite`. Leave it blank to keep every guest message in staff review. Never commit `.env` or paste the key into source files.
+
 Initialize the database and schema. This command creates the `roomready` database if needed, creates missing tables, and seeds rooms 101–110. It is safe to run again; existing room statuses are preserved.
 
 ```powershell
@@ -63,6 +65,14 @@ python -m pytest -q
 - `app/static/board.css`: desktop and phone layout, room rows, and room details dialog.
 - `app/static/board.js`: room grouping, detail rendering, refresh behavior, and checkout, cleaner, and cleaning actions.
 - `app/web.py`: Jinja2 page route. API routes remain in `app/main.py`; their database behavior stays in `app/room_operations.py`.
+- `app/templates/guest_request.html` and `app/static/guest-request.js`: guest form and retry behavior; each draft keeps one UUID until success.
+- `app/guest_requests.py`: request persistence, optional classification, staff review, and task completion.
+
+Guest messages are first stored with the browser-generated submission UUID. Gemini only promotes exact, clearly supported task or note text; unavailable or unclear classification leaves the request in the review queue. Staff can inspect `GET /api/guest-requests/review`, resolve with `POST /api/guest-requests/{id}/resolve` using `task`, `note`, `both`, or `close`, and complete guest tasks with `POST /api/guest-tasks/{id}/complete`.
+
+## Railway
+
+`railway.toml` defines the FastAPI start command and listens on Railway's injected `PORT`. In Railway, add a PostgreSQL service and set the app service's `DATABASE_URL` to that service's connection URL. Set `GEMINI_API_KEY` as a Railway service variable only if you want automatic classification; it is optional. Deploy the `feature/guest-requests` branch after configuring those variables.
 
 ## Database tables
 
