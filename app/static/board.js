@@ -13,6 +13,12 @@ const retryButton = document.querySelector("#retry-button");
 const refreshButton = document.querySelector("#refresh-button");
 const roomDialog = document.querySelector("#room-dialog");
 const roomDetails = document.querySelector("#room-details");
+const notificationPanel = document.querySelector("#ai-notification-panel");
+const notificationStatus = document.querySelector("#ai-notification-status");
+const notificationToggle = document.querySelector("#ai-notification-toggle");
+const notificationContent = document.querySelector("#ai-notification-content");
+const notificationList = document.querySelector("#ai-notification-list");
+const notificationRetry = document.querySelector("#ai-notification-retry");
 const reviewStatus = document.querySelector("#review-status");
 const reviewList = document.querySelector("#review-list");
 const reviewRetry = document.querySelector("#review-retry");
@@ -21,6 +27,9 @@ let rooms = [];
 let selectedRoomNumber = null;
 let hasLoaded = false;
 let saving = false;
+let loadingNotifications = false;
+let acknowledgingNotification = false;
+let notificationsExpanded = false;
 
 function setBoardMessage(message, isError = false, canRetry = false) {
   boardMessage.textContent = message;
@@ -34,7 +43,18 @@ function roomSubtitle(room) {
   }
   if (room.current_open_turnover_task) return "Cleaner needed";
   if (room.status === "dirty") return "Cleaning in progress";
-  return room.status === "occupied" ? "Guest in room" : "Ready for next guest";
+  if (room.status === "occupied") return "Guest in room";
+  const arrivalDate = room.arrival_priority?.arrival_date;
+  return arrivalDate ? `Guest arriving ${formatArrivalDate(arrivalDate)}` : "";
+}
+
+function formatArrivalDate(value, includeYear = false) {
+  const [year, month, day] = value.split("-").map(Number);
+  return new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    ...(includeYear ? { year: "numeric" } : {}),
+  }).format(new Date(year, month - 1, day));
 }
 
 function renderBoard() {
@@ -68,9 +88,10 @@ function renderBoard() {
         const priority = room.arrival_priority?.is_today
           ? '<span class="arrival-tag">Arrives today</span>'
           : "";
+        const subtitle = roomSubtitle(room);
         row.innerHTML = `
           <span><span class="room-number">Room ${room.room_number}</span>
-          <span class="room-subtitle">${escapeHtml(roomSubtitle(room))}</span></span>
+          ${subtitle ? `<span class="room-subtitle">${escapeHtml(subtitle)}</span>` : ""}</span>
           <span class="row-meta">${priority}<span class="row-chevron" aria-hidden="true">›</span></span>`;
         row.addEventListener("click", () => openRoom(room.room_number));
         list.append(row);
@@ -108,6 +129,77 @@ async function loadRooms() {
   }
 }
 
+async function loadAiNotifications() {
+  if (loadingNotifications || acknowledgingNotification) return;
+  loadingNotifications = true;
+  notificationRetry.hidden = true;
+  try {
+    const response = await fetch("/api/guest-requests/notifications");
+    if (!response.ok) throw new Error(await responseError(response));
+    const notifications = await response.json();
+    notificationPanel.hidden = notifications.length === 0;
+    notificationPanel.classList.remove("has-error");
+    notificationStatus.classList.remove("error");
+    notificationStatus.textContent = notifications.length
+      ? `${notifications.length} new guest update${notifications.length === 1 ? "" : "s"}`
+      : "";
+    if (notifications.length === 0) notificationsExpanded = false;
+    notificationToggle.hidden = notifications.length === 0;
+    notificationToggle.textContent = notificationsExpanded ? "Hide" : "View";
+    notificationToggle.setAttribute("aria-expanded", String(notificationsExpanded));
+    notificationContent.hidden = !notificationsExpanded;
+    notificationList.innerHTML = notifications.map((item) => {
+      const classification = item.classification || {};
+      const work = [
+        ...(classification.tasks || []).map((task) => `Task: ${escapeHtml(task)}`),
+        ...(classification.notes || []).map((note) => `Note: ${escapeHtml(note)}`),
+      ];
+      return `<article class="notification-card" data-notification-id="${item.id}">
+        <div class="notification-card-heading"><strong>Room ${item.room_number}</strong><span>New AI update</span></div>
+        <p class="notification-request">Guest: “${escapeHtml(item.request_text)}”</p>
+        <ul class="notification-items">${work.map((entry) => `<li>${entry}</li>`).join("")}</ul>
+        <button class="notification-seen" data-notification-seen type="button">Mark seen</button>
+        <p class="notification-card-status" role="status" aria-live="polite"></p>
+      </article>`;
+    }).join("");
+    notificationList.querySelectorAll("[data-notification-seen]").forEach((button) => {
+      button.addEventListener("click", () => markAiNotificationSeen(button));
+    });
+  } catch (error) {
+    notificationPanel.hidden = false;
+    notificationPanel.classList.add("has-error");
+    notificationStatus.textContent = "Could not check guest updates.";
+    notificationStatus.classList.add("error");
+    notificationToggle.hidden = true;
+    notificationContent.hidden = true;
+    notificationRetry.hidden = false;
+  } finally {
+    loadingNotifications = false;
+  }
+}
+
+async function markAiNotificationSeen(button) {
+  if (acknowledgingNotification) return;
+  acknowledgingNotification = true;
+  const card = button.closest(".notification-card");
+  const status = card.querySelector(".notification-card-status");
+  button.disabled = true;
+  button.textContent = "Saving…";
+  try {
+    const response = await fetch(`/api/guest-requests/${card.dataset.notificationId}/seen`, {
+      method: "POST",
+    });
+    if (!response.ok) throw new Error(await responseError(response));
+    acknowledgingNotification = false;
+    await Promise.all([loadAiNotifications(), loadRooms()]);
+  } catch (error) {
+    button.disabled = false;
+    button.textContent = "Mark seen";
+    status.textContent = `Could not mark seen: ${error.message}`;
+    acknowledgingNotification = false;
+  }
+}
+
 async function loadReviewRequests() {
   reviewStatus.textContent = "Loading requests…";
   reviewRetry.hidden = true;
@@ -118,18 +210,27 @@ async function loadReviewRequests() {
     reviewStatus.textContent = requests.length
       ? `${requests.length} request${requests.length === 1 ? "" : "s"} need review.`
       : "No requests need review.";
-    reviewList.innerHTML = requests.map((request) => `
-      <article class="review-card" data-review-id="${request.id}">
+    reviewList.innerHTML = requests.map((request) => {
+      const checkoutSuggested = request.classification?.checkout_requested;
+      const actions = checkoutSuggested
+        ? `<p class="review-suggestion">AI identified a checkout request. Confirm the guest has checked out before accepting.</p>
+          <div class="review-actions" aria-label="Choose how to handle this request">
+            <button class="review-action" data-review-action="checkout" type="button">Check out &amp; start cleaning</button>
+            <button class="review-action quiet" data-review-action="close" type="button">Close</button>
+          </div>`
+        : `<div class="review-actions" aria-label="Choose how to handle this request">
+            <button class="review-action" data-review-action="task" type="button">Make task</button>
+            <button class="review-action" data-review-action="note" type="button">Save as note</button>
+            <button class="review-action" data-review-action="both" type="button">Both</button>
+            <button class="review-action quiet" data-review-action="close" type="button">Close</button>
+          </div>`;
+      return `<article class="review-card" data-review-id="${request.id}">
         <div class="review-message-heading"><strong>Room ${request.room_number}</strong><span>Request #${request.id}</span></div>
         <p class="review-message">${escapeHtml(request.request_text)}</p>
-        <div class="review-actions" aria-label="Choose how to handle this request">
-          <button class="review-action" data-review-action="task" type="button">Make task</button>
-          <button class="review-action" data-review-action="note" type="button">Save as note</button>
-          <button class="review-action" data-review-action="both" type="button">Both</button>
-          <button class="review-action quiet" data-review-action="close" type="button">Close</button>
-        </div>
+        ${actions}
         <p class="review-card-status" role="status" aria-live="polite"></p>
-      </article>`).join("");
+      </article>`;
+    }).join("");
     reviewList.querySelectorAll("[data-review-action]").forEach((button) => {
       button.addEventListener("click", () => resolveReviewRequest(button));
     });
@@ -246,7 +347,7 @@ function renderRoomDetails(room) {
       </section>
       <section class="detail-section">
         <h3>Next guest</h3>
-        <p>${arrivalDate ? escapeHtml(arrivalDate) : "Set an arrival date."}${room.arrival_priority?.is_today ? " · Arrives today" : ""}</p>
+        <p>${arrivalDate ? `Guest arriving ${escapeHtml(formatArrivalDate(arrivalDate, true))}${room.arrival_priority?.is_today ? " · Arrives today" : ""}` : "No guest arrival scheduled."}</p>
         <form id="arrival-form" class="action-form detail-form">
           <input id="arrival-date" name="arrival_date" type="date" aria-label="Arrival date" value="${arrivalDate || ""}" required>
           <button class="secondary-action" data-action="arrival" type="submit">Save date</button>
@@ -355,5 +456,16 @@ roomDialog.addEventListener("click", (event) => {
 retryButton.addEventListener("click", loadRooms);
 refreshButton.addEventListener("click", loadRooms);
 reviewRetry.addEventListener("click", loadReviewRequests);
+notificationRetry.addEventListener("click", loadAiNotifications);
+notificationToggle.addEventListener("click", () => {
+  notificationsExpanded = !notificationsExpanded;
+  notificationContent.hidden = !notificationsExpanded;
+  notificationToggle.textContent = notificationsExpanded ? "Hide" : "View";
+  notificationToggle.setAttribute("aria-expanded", String(notificationsExpanded));
+});
 loadRooms();
 loadReviewRequests();
+loadAiNotifications();
+setInterval(() => {
+  if (!document.hidden) loadAiNotifications();
+}, 15000);

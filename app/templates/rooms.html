@@ -31,6 +31,17 @@
         <button id="retry-button" class="text-button" type="button" hidden>Try again</button>
       </div>
 
+      <section id="ai-notification-panel" class="notification-panel" aria-label="AI-created guest work" hidden>
+        <div class="notification-summary">
+          <p id="ai-notification-status" class="notification-status" role="status" aria-live="polite"></p>
+          <button id="ai-notification-toggle" class="notification-control" type="button" aria-expanded="false" aria-controls="ai-notification-content" hidden>View updates</button>
+          <button id="ai-notification-retry" class="notification-control" type="button" hidden>Retry</button>
+        </div>
+        <div id="ai-notification-content" hidden>
+          <div id="ai-notification-list" class="notification-list"></div>
+        </div>
+      </section>
+
       <section class="review-panel" aria-labelledby="review-title">
         <div class="review-heading">
           <div><p class="eyebrow">GUEST MESSAGES</p><h2 id="review-title">Requests to review</h2></div>
