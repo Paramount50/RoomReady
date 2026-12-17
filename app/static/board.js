@@ -1,9 +1,9 @@
 "use strict";
 
 const groups = [
-  { status: "dirty", label: "Dirty", empty: "No rooms need turnover right now." },
+  { status: "dirty", label: "Dirty", empty: "No rooms need cleaning right now." },
   { status: "occupied", label: "Occupied", empty: "No rooms are currently occupied." },
-  { status: "ready", label: "Ready", empty: "No rooms are ready for arrival yet." },
+  { status: "ready", label: "Ready", empty: "No rooms are ready for the next guest yet." },
 ];
 
 const roomGroups = document.querySelector("#room-groups");
@@ -29,9 +29,9 @@ function roomSubtitle(room) {
   if (room.current_open_turnover_task?.assigned_cleaner) {
     return `Cleaner: ${room.current_open_turnover_task.assigned_cleaner}`;
   }
-  if (room.current_open_turnover_task) return "Turnover needs a cleaner";
-  if (room.status === "dirty") return "Turnover in progress";
-  return room.status === "occupied" ? "Guest checked in" : "Ready for arrival";
+  if (room.current_open_turnover_task) return "Cleaner needed";
+  if (room.status === "dirty") return "Cleaning in progress";
+  return room.status === "occupied" ? "Guest in room" : "Ready for next guest";
 }
 
 function renderBoard() {
@@ -133,18 +133,18 @@ function renderRoomDetails(room) {
 
   if (room.status === "occupied") {
     actionMarkup = `
-      <p class="action-copy">Checking out moves this room to Dirty and opens a turnover task.</p>
+      <p class="action-copy">Checking out marks the room Dirty and starts cleaning.</p>
       <button class="primary-button" data-action="checkout" type="button">Check out room</button>`;
   } else if (room.status === "dirty" && task) {
     actionMarkup = `
-      <p class="action-copy">${task.assigned_cleaner ? `Assigned to ${escapeHtml(task.assigned_cleaner)}. Update the name to reassign.` : "Assign a cleaner before completing this turnover."}</p>
+      <p class="action-copy">${task.assigned_cleaner ? `Cleaner: ${escapeHtml(task.assigned_cleaner)}. Change the name to reassign.` : "Choose a cleaner for this room."}</p>
       <form id="cleaner-form" class="action-form">
         <input id="cleaner-name" name="cleaner_name" maxlength="120" placeholder="Cleaner name" aria-label="Cleaner name" value="${escapeHtml(task.assigned_cleaner || "")}" required>
         <button class="primary-button" data-action="assign" type="submit">${task.assigned_cleaner ? "Update cleaner" : "Assign cleaner"}</button>
       </form>
       <button class="secondary-action" data-action="complete" type="button">Mark room cleaned</button>`;
   } else if (room.status === "dirty") {
-    actionMarkup = "<p class=\"action-copy\">This room has no open turnover task. Contact a manager to review it.</p>";
+    actionMarkup = "<p class=\"action-copy\">No cleaning task is listed. Ask a supervisor to check.</p>";
   } else {
     actionMarkup = "<p class=\"action-copy\">This room is ready for a guest.</p>";
   }
@@ -157,20 +157,20 @@ function renderRoomDetails(room) {
       </div>
       <span class="detail-status ${room.status}"><span class="status-dot ${room.status}" aria-hidden="true"></span>${room.status}</span>
       <section class="detail-section">
-        <h3>Turnover</h3>
-        ${task ? `<p>${escapeHtml(task.description)}${task.assigned_cleaner ? ` · ${escapeHtml(task.assigned_cleaner)}` : " · Unassigned"}</p>` : `<p>No open turnover task.</p>`}
+        <h3>Cleaning</h3>
+        ${task ? `<p>${task.assigned_cleaner ? `Cleaner: ${escapeHtml(task.assigned_cleaner)}` : "No cleaner assigned yet."}</p>` : `<p>No cleaning needed.</p>`}
       </section>
       <section class="detail-section">
-        <h3>Open guest tasks</h3>
-        ${renderList(room.open_guest_tasks || [], (item) => item.description, "No open guest tasks.")}
+        <h3>Guest requests</h3>
+        ${renderList(room.open_guest_tasks || [], (item) => item.description, "No guest requests.")}
       </section>
       <section class="detail-section">
-        <h3>Room notes</h3>
-        ${renderList(room.notes || [], (item) => item.note, "No notes for this room.")}
+        <h3>Notes</h3>
+        ${renderList(room.notes || [], (item) => item.note, "No notes.")}
       </section>
       <section class="detail-section">
-        <h3>Next arrival</h3>
-        <p>${arrivalDate ? escapeHtml(arrivalDate) : "No next arrival scheduled."}${room.arrival_priority?.is_today ? " · Arrives today" : ""}</p>
+        <h3>Next guest</h3>
+        <p>${arrivalDate ? escapeHtml(arrivalDate) : "No next guest scheduled."}${room.arrival_priority?.is_today ? " · Arrives today" : ""}</p>
       </section>
       <section class="action-panel" aria-label="Room actions">
         <h3>Room actions</h3>
@@ -181,7 +181,7 @@ function renderRoomDetails(room) {
 
   roomDetails.querySelector(".close-button").addEventListener("click", () => roomDialog.close());
   roomDetails.querySelector("[data-action='checkout']")?.addEventListener("click", () => {
-    runAction(`/api/rooms/${room.room_number}/checkout`, "Room checked out. Turnover started.");
+    runAction(`/api/rooms/${room.room_number}/checkout`, "Guest checked out. Cleaning started.");
   });
   roomDetails.querySelector("#cleaner-form")?.addEventListener("submit", (event) => {
     event.preventDefault();
