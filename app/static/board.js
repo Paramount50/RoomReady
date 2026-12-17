@@ -13,6 +13,9 @@ const retryButton = document.querySelector("#retry-button");
 const refreshButton = document.querySelector("#refresh-button");
 const roomDialog = document.querySelector("#room-dialog");
 const roomDetails = document.querySelector("#room-details");
+const reviewStatus = document.querySelector("#review-status");
+const reviewList = document.querySelector("#review-list");
+const reviewRetry = document.querySelector("#review-retry");
 
 let rooms = [];
 let selectedRoomNumber = null;
@@ -105,6 +108,71 @@ async function loadRooms() {
   }
 }
 
+async function loadReviewRequests() {
+  reviewStatus.textContent = "Loading requests…";
+  reviewRetry.hidden = true;
+  try {
+    const response = await fetch("/api/guest-requests/review");
+    if (!response.ok) throw new Error(await responseError(response));
+    const requests = await response.json();
+    reviewStatus.textContent = requests.length
+      ? `${requests.length} request${requests.length === 1 ? "" : "s"} need review.`
+      : "No requests need review.";
+    reviewList.innerHTML = requests.map((request) => `
+      <article class="review-card" data-review-id="${request.id}">
+        <div class="review-message-heading"><strong>Room ${request.room_number}</strong><span>Request #${request.id}</span></div>
+        <p class="review-message">${escapeHtml(request.request_text)}</p>
+        <div class="review-actions" aria-label="Choose how to handle this request">
+          <button class="review-action" data-review-action="task" type="button">Make task</button>
+          <button class="review-action" data-review-action="note" type="button">Save as note</button>
+          <button class="review-action" data-review-action="both" type="button">Both</button>
+          <button class="review-action quiet" data-review-action="close" type="button">Close</button>
+        </div>
+        <p class="review-card-status" role="status" aria-live="polite"></p>
+      </article>`).join("");
+    reviewList.querySelectorAll("[data-review-action]").forEach((button) => {
+      button.addEventListener("click", () => resolveReviewRequest(button));
+    });
+  } catch (error) {
+    reviewStatus.textContent = `Could not load requests: ${error.message}`;
+    reviewRetry.hidden = false;
+  }
+}
+
+let resolvingReview = false;
+
+async function resolveReviewRequest(button) {
+  if (resolvingReview) return;
+  resolvingReview = true;
+  const card = button.closest(".review-card");
+  const requestId = card.dataset.reviewId;
+  const originalText = card.querySelector(".review-message").textContent;
+  const action = button.dataset.reviewAction;
+  const status = card.querySelector(".review-card-status");
+  reviewList.querySelectorAll("button").forEach((item) => { item.disabled = true; });
+  status.textContent = "Saving…";
+  status.classList.remove("error");
+  try {
+    const response = await fetch(`/api/guest-requests/${requestId}/resolve`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action,
+        tasks: action === "task" || action === "both" ? [originalText] : [],
+        notes: action === "note" || action === "both" ? [originalText] : [],
+      }),
+    });
+    if (!response.ok) throw new Error(await responseError(response));
+    await Promise.all([loadReviewRequests(), loadRooms()]);
+  } catch (error) {
+    status.textContent = `Could not save: ${error.message}`;
+    status.classList.add("error");
+    reviewList.querySelectorAll("button").forEach((item) => { item.disabled = false; });
+  } finally {
+    resolvingReview = false;
+  }
+}
+
 async function responseError(response) {
   try {
     const body = await response.json();
@@ -166,7 +234,7 @@ function renderRoomDetails(room) {
       </section>` : ""}
       <section class="detail-section">
         <h3>Guest requests</h3>
-        ${renderList(room.open_guest_tasks || [], (item) => item.description, "No guest requests.")}
+        ${renderGuestTasks(room.open_guest_tasks || [])}
       </section>
       <section class="detail-section">
         <h3>Notes</h3>
@@ -226,7 +294,20 @@ function renderRoomDetails(room) {
   roomDetails.querySelector("[data-action='complete']")?.addEventListener("click", () => {
     runAction(`/api/turnovers/${task.id}/complete`, "Room marked clean and ready.");
   });
+  roomDetails.querySelectorAll("[data-action='guest-task']").forEach((button) => {
+    button.addEventListener("click", () => {
+      runAction(`/api/guest-tasks/${button.dataset.taskId}/complete`, "Request marked done.");
+    });
+  });
   setActionControlsDisabled(saving);
+}
+
+function renderGuestTasks(tasks) {
+  if (!tasks.length) return "<p>No guest requests.</p>";
+  return `<ul class="detail-list guest-task-list">${tasks.map((task) => `
+    <li class="guest-task-item"><span>${escapeHtml(task.description)}</span>
+      <button class="done-button" data-action="guest-task" data-task-id="${task.id}" type="button">Mark done</button>
+    </li>`).join("")}</ul>`;
 }
 
 function setActionControlsDisabled(disabled) {
@@ -273,4 +354,6 @@ roomDialog.addEventListener("click", (event) => {
 });
 retryButton.addEventListener("click", loadRooms);
 refreshButton.addEventListener("click", loadRooms);
+reviewRetry.addEventListener("click", loadReviewRequests);
 loadRooms();
+loadReviewRequests();

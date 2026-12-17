@@ -33,6 +33,15 @@
       </div>
 
       <div id="room-groups" class="room-groups" hidden></div>
+
+      <section class="review-panel" aria-labelledby="review-title">
+        <div class="review-heading">
+          <div><p class="eyebrow">GUEST MESSAGES</p><h2 id="review-title">Requests to review</h2></div>
+          <button id="review-retry" class="quiet-button" type="button" hidden>Try again</button>
+        </div>
+        <p id="review-status" class="review-status" role="status" aria-live="polite">Loading requests…</p>
+        <div id="review-list" class="review-list"></div>
+      </section>
     </main>
 
     <dialog id="room-dialog" class="room-dialog" aria-labelledby="dialog-title">
