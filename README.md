@@ -1,10 +1,8 @@
 # RoomReady
 
-A small housekeeping backend built with Python 3.11+, FastAPI, PostgreSQL, and psycopg 3. The API supports room status, checkout, cleaner assignment, and turnover completion. The frontend and booking webhook are not part of this stage.
+Python 3.11+, FastAPI, PostgreSQL, psycopg 3, Jinja2, plain CSS, vanilla JavaScript, and optional Gemini (`gemini-3.5-flash-lite`).
 
-## Windows PowerShell setup
-
-Install PostgreSQL 14 or newer and Python 3.11 or newer. In PowerShell, from this project directory:
+## Local setup (Windows PowerShell)
 
 ```powershell
 py -3.11 -m venv .venv
@@ -13,72 +11,34 @@ python -m pip install --upgrade pip
 pip install -r requirements-dev.txt
 Copy-Item .env.example .env
 notepad .env
-```
-
-Edit `.env` and replace `your_password` with the password for your local PostgreSQL `postgres` role. The example URL assumes PostgreSQL listens on `localhost:5432`.
-
-Optional request classification: set `GEMINI_API_KEY` in `.env` to enable Gemini `gemini-3.5-flash-lite`. Leave it blank to keep every guest message in staff review. Never commit `.env` or paste the key into source files.
-
-Initialize the database and schema. This command creates the `roomready` database if needed, creates missing tables, and seeds rooms 101–110. It is safe to run again; existing room statuses are preserved.
-
-```powershell
 python -m app.setup_db
-```
-
-If the database was created during Stage 1, rerun the same command to add the cleaner assignment column and the one-open-turnover constraint.
-
-Start the development server:
-
-```powershell
 python -m uvicorn app.main:app --reload
 ```
 
-Check the health endpoint at <http://127.0.0.1:8000/health>. It returns `{"status":"ok"}`. Interactive API docs are at <http://127.0.0.1:8000/docs>.
+Set `DATABASE_URL` in `.env` to your local PostgreSQL database. Optional settings: `BOOKING_WEBHOOK_TOKEN` protects the booking endpoint; `HOTEL_TIMEZONE` is an IANA zone such as `America/New_York`; `GEMINI_API_KEY` enables optional AI sorting. Keep secrets out of source control. Open `http://127.0.0.1:8000`; API docs are at `/docs`.
 
-## Room and turnover API
+## APIs
 
-- `GET /api/rooms` returns each room, its current open turnover and cleaner, open guest tasks, notes, and next-arrival priority.
-- `POST /api/rooms/{room_number}/checkout` checks out an occupied room. Repeating it for a dirty room returns its existing turnover task.
-- `POST /api/rooms/{room_number}/turnover/assign` assigns or reassigns a cleaner. Send `{"cleaner_name":"Mira"}`.
-- `POST /api/turnovers/{task_id}/complete` completes that specific turnover and makes its room ready. The task ID prevents a retry from completing a later turnover for the same room.
-
-Invalid request data returns 400, unknown rooms or turnover IDs return 404, and actions that do not match the room/task state return 409.
-
-Run the focused state transition tests with:
+Booking retries must keep their original event ID and `occurred_at`. Events are ordered by event time; delivery order does not determine room state.
 
 ```powershell
-python -m pytest -q
+$headers = @{ Authorization = "Bearer $env:BOOKING_WEBHOOK_TOKEN" }
+$body = '{"event_id":"e1","type":"checkout","room":"101","occurred_at":"2027-01-10T10:00:00Z"}'
+Invoke-RestMethod -Method Post -Uri http://localhost:8000/api/booking-events -Headers $headers -ContentType 'application/json' -Body $body
+Invoke-RestMethod -Method Put -Uri http://localhost:8000/api/rooms/101/next-arrival -ContentType 'application/json' -Body '{"arrival_date":"2027-01-10"}'
 ```
 
-## Interview code map
-
-- `app/main.py`: HTTP routes, request validation, and mapping operation errors to HTTP responses.
-- `app/room_operations.py`: room reads and the checkout, assignment, and cleaning database transactions.
-- `app/db.py`: loads `DATABASE_URL` and opens psycopg 3 connections.
-- `app/schema.sql`: tables, cleaner assignment migration, and the one-open-turnover database constraint.
-- `app/setup_db.py`: creates the database if needed, applies the schema, and seeds rooms.
-- `tests/test_room_operations.py`: focused tests for transitions, retries, rejected actions, and cleaner input.
-
-## Staff board file map
-
-- `app/templates/rooms.html`: page shell and initial loading, error, and retry controls.
-- `app/static/board.css`: desktop and phone layout, room rows, and room details dialog.
-- `app/static/board.js`: room grouping, detail rendering, refresh behavior, and checkout, cleaner, and cleaning actions.
-- `app/web.py`: Jinja2 page route. API routes remain in `app/main.py`; their database behavior stays in `app/room_operations.py`.
-- `app/templates/guest_request.html` and `app/static/guest-request.js`: guest form and retry behavior; each draft keeps one UUID until success.
-- `app/guest_requests.py`: request persistence, optional classification, staff review, and task completion.
-
-Guest messages are first stored with the browser-generated submission UUID. Gemini only promotes exact, clearly supported task or note text; unavailable or unclear classification leaves the request in the review queue. Staff can inspect `GET /api/guest-requests/review`, resolve with `POST /api/guest-requests/{id}/resolve` using `task`, `note`, `both`, or `close`, and complete guest tasks with `POST /api/guest-tasks/{id}/complete`.
+Other routes: `GET /api/rooms`; `POST /api/rooms/{room}/checkout`; `POST /api/rooms/{room}/turnover/assign`; `POST /api/turnovers/{task_id}/complete`; guest form `/guest/{room}`. Guest review routes are `GET /api/guest-requests/review`, `POST /api/guest-requests/{id}/resolve`, and `POST /api/guest-tasks/{id}/complete`.
 
 ## Railway
 
-`railway.toml` defines the FastAPI start command and listens on Railway's injected `PORT`. In Railway, add a PostgreSQL service and set the app service's `DATABASE_URL` to that service's connection URL. Set `GEMINI_API_KEY` as a Railway service variable only if you want automatic classification; it is optional. Deploy the `feature/guest-requests` branch after configuring those variables.
+Deploy the app service with the included `railway.toml` start command. Add a PostgreSQL service and set app `DATABASE_URL` using Railway's Postgres reference variable. Set `BOOKING_WEBHOOK_TOKEN`, `HOTEL_TIMEZONE`, and optionally `GEMINI_API_KEY` as service variables. Set this Railway pre-deploy command to apply the schema and seed rooms in the provisioned database: `python -c "from app.setup_db import initialize_schema; initialize_schema()"`. Locally, use `python -m app.setup_db` to create the database if needed, then initialize it.
 
-## Database tables
+## Interview file map
 
-- `rooms`: unique room number and `occupied`, `dirty`, or `ready` status.
-- `tasks`: room tasks of type `turnover` or `guest`.
-- `guest_requests`: guest requests associated with a room.
-- `room_notes`: notes associated with a room.
-- `booking_events`: room booking events with JSON details.
-- `next_arrivals`: at most one next arrival date per room, enforced by a unique room reference.
+- `app/main.py`: validated API routes and webhook authentication.
+- `app/booking_events.py`, `app/arrivals.py`: booking idempotency/state and next arrival persistence.
+- `app/room_operations.py`, `app/guest_requests.py`: room transactions and guest request workflow.
+- `app/schema.sql`, `app/setup_db.py`, `app/db.py`: schema, initialization, and database connections.
+- `app/templates/`, `app/static/`, `app/web.py`: Jinja2 pages and frontend behavior.
+- `tests/`: focused operation and workflow tests.

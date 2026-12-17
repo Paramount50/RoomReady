@@ -3,12 +3,17 @@
 from typing import Annotated, Any
 from pathlib import Path as FilePath
 from uuid import UUID
+from datetime import datetime
 
-from fastapi import FastAPI, Path as ApiPath
+from fastapi import FastAPI, Header, Path as ApiPath
 from fastapi.staticfiles import StaticFiles
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
+from pydantic import ConfigDict, AliasChoices, model_validator
+from datetime import date
+from secrets import compare_digest
+import os
 
 from app.room_operations import (
     RoomConflict,
@@ -24,6 +29,8 @@ from app.guest_requests import (
     RequestConflict, RequestNotFound, complete_guest_task, list_review_requests,
     resolve_request, submit_request,
 )
+from app.booking_events import receive_booking_event
+from app.arrivals import set_next_arrival
 
 app = FastAPI(title="RoomReady", version="0.2.0")
 app.mount(
@@ -44,6 +51,24 @@ class RequestResolution(BaseModel):
     action: str = Field(pattern="^(task|note|both|close)$")
     tasks: list[str] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)
+
+
+class BookingEvent(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    event_id: str = Field(min_length=1, max_length=200)
+    event_type: str = Field(validation_alias=AliasChoices("type"), pattern="^(checkout|checkin)$")
+    room: str = Field(pattern="^[0-9]+$")
+    occurred_at: datetime
+
+    @model_validator(mode="after")
+    def require_timezone(self):
+        if self.occurred_at.tzinfo is None:
+            raise ValueError("occurred_at must include a timezone.")
+        return self
+
+
+class ArrivalDate(BaseModel):
+    arrival_date: date
 
 
 @app.exception_handler(RequestNotFound)
@@ -121,6 +146,20 @@ def resolve_guest_request(request_id: int, resolution: RequestResolution) -> dic
 @app.post("/api/guest-tasks/{task_id}/complete")
 def complete_guest_task_route(task_id: int) -> dict[str, Any]:
     return complete_guest_task(task_id)
+
+
+@app.post("/api/booking-events")
+def booking_event(event: BookingEvent, authorization: Annotated[str | None, Header()] = None) -> dict[str, Any]:
+    token = os.getenv("BOOKING_WEBHOOK_TOKEN")
+    if not token or not authorization or not compare_digest(authorization.removeprefix("Bearer "), token):
+        from fastapi import HTTPException
+        raise HTTPException(status_code=401, detail="Invalid booking webhook token.")
+    return receive_booking_event(event.event_id, event.event_type, int(event.room), event.occurred_at)
+
+
+@app.put("/api/rooms/{room_number}/next-arrival")
+def update_next_arrival(room_number: int, arrival: ArrivalDate) -> dict[str, Any]:
+    return set_next_arrival(room_number, arrival.arrival_date)
 
 
 @app.post("/api/rooms/{room_number}/checkout")

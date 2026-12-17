@@ -50,6 +50,12 @@ CREATE TABLE IF NOT EXISTS booking_events (
     received_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+ALTER TABLE booking_events ADD COLUMN IF NOT EXISTS event_id TEXT;
+ALTER TABLE booking_events ADD COLUMN IF NOT EXISTS occurred_at TIMESTAMPTZ;
+UPDATE booking_events SET event_id = 'legacy-' || id WHERE event_id IS NULL;
+UPDATE booking_events SET occurred_at = received_at WHERE occurred_at IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS booking_events_event_id_unique ON booking_events(event_id);
+
 CREATE TABLE IF NOT EXISTS next_arrivals (
     id SERIAL PRIMARY KEY,
     room_id INTEGER NOT NULL UNIQUE REFERENCES rooms(id) ON DELETE CASCADE,
