@@ -1,6 +1,6 @@
 # RoomReady
 
-A small housekeeping backend foundation built with Python 3.11+, FastAPI, PostgreSQL, and psycopg 3. The initial stage creates the database schema and seed rooms and exposes a health endpoint. The frontend and booking webhook are intentionally outside this stage.
+A small housekeeping backend built with Python 3.11+, FastAPI, PostgreSQL, and psycopg 3. The API supports room status, checkout, cleaner assignment, and turnover completion. The frontend and booking webhook are not part of this stage.
 
 ## Windows PowerShell setup
 
@@ -10,7 +10,7 @@ Install PostgreSQL 14 or newer and Python 3.11 or newer. In PowerShell, from thi
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 Copy-Item .env.example .env
 notepad .env
 ```
@@ -23,6 +23,8 @@ Initialize the database and schema. This command creates the `roomready` databas
 python -m app.setup_db
 ```
 
+If the database was created during Stage 1, rerun the same command to add the cleaner assignment column and the one-open-turnover constraint.
+
 Start the development server:
 
 ```powershell
@@ -30,6 +32,30 @@ python -m uvicorn app.main:app --reload
 ```
 
 Check the health endpoint at <http://127.0.0.1:8000/health>. It returns `{"status":"ok"}`. Interactive API docs are at <http://127.0.0.1:8000/docs>.
+
+## Room and turnover API
+
+- `GET /api/rooms` returns each room, its current open turnover and cleaner, open guest tasks, notes, and next-arrival priority.
+- `POST /api/rooms/{room_number}/checkout` checks out an occupied room. Repeating it for a dirty room returns its existing turnover task.
+- `POST /api/rooms/{room_number}/turnover/assign` assigns or reassigns a cleaner. Send `{"cleaner_name":"Mira"}`.
+- `POST /api/turnovers/{task_id}/complete` completes that specific turnover and makes its room ready. The task ID prevents a retry from completing a later turnover for the same room.
+
+Invalid request data returns 400, unknown rooms or turnover IDs return 404, and actions that do not match the room/task state return 409.
+
+Run the focused state transition tests with:
+
+```powershell
+python -m pytest -q
+```
+
+## Interview code map
+
+- `app/main.py`: HTTP routes, request validation, and mapping operation errors to HTTP responses.
+- `app/room_operations.py`: room reads and the checkout, assignment, and cleaning database transactions.
+- `app/db.py`: loads `DATABASE_URL` and opens psycopg 3 connections.
+- `app/schema.sql`: tables, cleaner assignment migration, and the one-open-turnover database constraint.
+- `app/setup_db.py`: creates the database if needed, applies the schema, and seeds rooms.
+- `tests/test_room_operations.py`: focused tests for transitions, retries, rejected actions, and cleaner input.
 
 ## Database tables
 

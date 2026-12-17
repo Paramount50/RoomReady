@@ -1,11 +1,88 @@
-"""RoomReady's minimal FastAPI application."""
+"""FastAPI routes for RoomReady."""
 
-from fastapi import FastAPI
+from typing import Annotated, Any
 
-app = FastAPI(title="RoomReady", version="0.1.0")
+from fastapi import FastAPI, Path
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field, field_validator
+
+from app.room_operations import (
+    RoomConflict,
+    RoomNotFound,
+    TurnoverNotFound,
+    assign_cleaner,
+    checkout_room,
+    complete_turnover,
+    list_rooms,
+)
+
+app = FastAPI(title="RoomReady", version="0.2.0")
+
+
+class CleanerAssignment(BaseModel):
+    cleaner_name: str = Field(min_length=1, max_length=120)
+
+    @field_validator("cleaner_name")
+    @classmethod
+    def cleaner_name_must_not_be_blank(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Cleaner name cannot be blank.")
+        return value
+
+
+@app.exception_handler(RoomNotFound)
+def room_not_found_handler(_request: Any, error: RoomNotFound) -> JSONResponse:
+    return JSONResponse(status_code=404, content={"detail": str(error)})
+
+
+@app.exception_handler(TurnoverNotFound)
+def turnover_not_found_handler(_request: Any, error: TurnoverNotFound) -> JSONResponse:
+    return JSONResponse(status_code=404, content={"detail": str(error)})
+
+
+@app.exception_handler(RoomConflict)
+def room_conflict_handler(_request: Any, error: RoomConflict) -> JSONResponse:
+    return JSONResponse(status_code=409, content={"detail": str(error)})
+
+
+@app.exception_handler(RequestValidationError)
+def invalid_request_handler(_request: Any, error: RequestValidationError) -> JSONResponse:
+    first_error = error.errors()[0]
+    return JSONResponse(
+        status_code=400,
+        content={"detail": f"Invalid request: {first_error['msg']}"},
+    )
 
 
 @app.get("/health")
 def health() -> dict[str, str]:
-    """Simple process health check; database connectivity is verified at setup time."""
+    """Simple process health check."""
     return {"status": "ok"}
+
+
+@app.get("/api/rooms")
+def get_rooms() -> list[dict[str, Any]]:
+    return list_rooms()
+
+
+@app.post("/api/rooms/{room_number}/checkout")
+def checkout(
+    room_number: Annotated[int, Path(gt=0)],
+) -> dict[str, Any]:
+    return checkout_room(room_number)
+
+
+@app.post("/api/rooms/{room_number}/turnover/assign")
+def assign_room_cleaner(
+    room_number: Annotated[int, Path(gt=0)], assignment: CleanerAssignment
+) -> dict[str, Any]:
+    return assign_cleaner(room_number, assignment.cleaner_name)
+
+
+@app.post("/api/turnovers/{task_id}/complete")
+def mark_turnover_cleaned(
+    task_id: Annotated[int, Path(gt=0)],
+) -> dict[str, Any]:
+    return complete_turnover(task_id)

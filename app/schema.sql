@@ -14,6 +14,13 @@ CREATE TABLE IF NOT EXISTS tasks (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS assigned_cleaner TEXT;
+
+-- A room can only have one unfinished turnover task at a time.
+CREATE UNIQUE INDEX IF NOT EXISTS one_open_turnover_per_room
+    ON tasks (room_id)
+    WHERE task_type = 'turnover' AND completed = FALSE;
+
 CREATE TABLE IF NOT EXISTS guest_requests (
     id SERIAL PRIMARY KEY,
     room_id INTEGER NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
