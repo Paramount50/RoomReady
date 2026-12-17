@@ -15,7 +15,7 @@ python -m app.setup_db
 python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8765
 ```
 
-Set `DATABASE_URL` in `.env` to your local PostgreSQL database. When connecting locally to Railway PostgreSQL, use its public TCP proxy URL, not the private `*.railway.internal` hostname. Keep the URL secret. Optional settings: `BOOKING_WEBHOOK_TOKEN` protects the booking endpoint; `HOTEL_TIMEZONE` is an IANA zone such as `America/New_York`; `GEMINI_API_KEY` enables optional AI sorting. Keep secrets out of source control. Open `http://127.0.0.1:8765`; API docs are at `/docs`.
+Set `DATABASE_URL` in `.env` to your local PostgreSQL database. When connecting locally to Railway PostgreSQL, use its public TCP proxy URL, not the private `*.railway.internal` hostname. Keep the URL secret. Optional settings: `BOOKING_WEBHOOK_TOKEN` protects the booking endpoint; `HOTEL_TIMEZONE` is an IANA zone such as `America/New_York`; `GEMINI_API_KEY` enables optional guest-message classification. Keep secrets out of source control. Open `http://127.0.0.1:8765`; API docs are at `/docs`.
 
 ## APIs
 
@@ -24,11 +24,11 @@ Booking retries must keep their original event ID and `occurred_at`. Events are 
 ```powershell
 $headers = @{ Authorization = "Bearer $env:BOOKING_WEBHOOK_TOKEN" }
 $body = '{"event_id":"e1","type":"checkout","room":"101","occurred_at":"2027-01-10T10:00:00Z"}'
-Invoke-RestMethod -Method Post -Uri http://localhost:8000/api/booking-events -Headers $headers -ContentType 'application/json' -Body $body
+Invoke-RestMethod -Method Post -Uri http://localhost:8765/api/booking-events -Headers $headers -ContentType 'application/json' -Body $body
 Invoke-RestMethod -Method Put -Uri http://localhost:8000/api/rooms/101/next-arrival -ContentType 'application/json' -Body '{"arrival_date":"2027-01-10"}'
 ```
 
-Other routes: `GET /api/rooms`; `POST /api/rooms/{room}/checkout`; `POST /api/rooms/{room}/checkin`; `POST /api/rooms/{room}/notes`; `PUT /api/rooms/{room}/next-arrival`; cleaner and cleaning actions; guest form `/guest/{room}`. The staff board displays messages from `GET /api/guest-requests/review` with task, note, both, and close actions. Staff can mark guest tasks done from room details.
+Other routes: `GET /api/rooms`; `POST /api/rooms/{room}/checkout`; `POST /api/rooms/{room}/checkin`; `POST /api/rooms/{room}/notes`; `PUT /api/rooms/{room}/next-arrival`; cleaner and cleaning actions; guest form `/guest/{room}`. The room in that URL is attached to the saved message by the server, so guests do not need to mention a room number. With Gemini enabled, clear requests become room tasks or notes automatically. Ambiguous requests stay in the review queue. A checkout intent is shown as a staff-confirmed action; accepting it marks the room dirty and creates its turnover task atomically. Other review actions are task, note, both, or close. Without Gemini or after an AI error, the original message remains available for staff review. Staff can mark guest tasks done from room details.
 
 ## Railway
 

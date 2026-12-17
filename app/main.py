@@ -50,7 +50,7 @@ class GuestMessage(BaseModel):
 
 
 class RequestResolution(BaseModel):
-    action: str = Field(pattern="^(task|note|both|close)$")
+    action: str = Field(pattern="^(task|note|both|close|checkout)$")
     tasks: list[str] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)
 

@@ -118,18 +118,27 @@ async function loadReviewRequests() {
     reviewStatus.textContent = requests.length
       ? `${requests.length} request${requests.length === 1 ? "" : "s"} need review.`
       : "No requests need review.";
-    reviewList.innerHTML = requests.map((request) => `
-      <article class="review-card" data-review-id="${request.id}">
+    reviewList.innerHTML = requests.map((request) => {
+      const checkoutSuggested = request.classification?.checkout_requested;
+      const actions = checkoutSuggested
+        ? `<p class="review-suggestion">AI identified a checkout request. Confirm the guest has checked out before accepting.</p>
+          <div class="review-actions" aria-label="Choose how to handle this request">
+            <button class="review-action" data-review-action="checkout" type="button">Check out &amp; start cleaning</button>
+            <button class="review-action quiet" data-review-action="close" type="button">Close</button>
+          </div>`
+        : `<div class="review-actions" aria-label="Choose how to handle this request">
+            <button class="review-action" data-review-action="task" type="button">Make task</button>
+            <button class="review-action" data-review-action="note" type="button">Save as note</button>
+            <button class="review-action" data-review-action="both" type="button">Both</button>
+            <button class="review-action quiet" data-review-action="close" type="button">Close</button>
+          </div>`;
+      return `<article class="review-card" data-review-id="${request.id}">
         <div class="review-message-heading"><strong>Room ${request.room_number}</strong><span>Request #${request.id}</span></div>
         <p class="review-message">${escapeHtml(request.request_text)}</p>
-        <div class="review-actions" aria-label="Choose how to handle this request">
-          <button class="review-action" data-review-action="task" type="button">Make task</button>
-          <button class="review-action" data-review-action="note" type="button">Save as note</button>
-          <button class="review-action" data-review-action="both" type="button">Both</button>
-          <button class="review-action quiet" data-review-action="close" type="button">Close</button>
-        </div>
+        ${actions}
         <p class="review-card-status" role="status" aria-live="polite"></p>
-      </article>`).join("");
+      </article>`;
+    }).join("");
     reviewList.querySelectorAll("[data-review-action]").forEach((button) => {
       button.addEventListener("click", () => resolveReviewRequest(button));
     });
