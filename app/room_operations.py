@@ -1,6 +1,9 @@
 """Database operations for room checkout and turnover work."""
 
 from typing import Any
+from datetime import datetime
+from zoneinfo import ZoneInfo
+import os
 
 from app.db import connect
 
@@ -29,7 +32,11 @@ def list_rooms() -> list[dict[str, Any]]:
             COALESCE(guest_tasks.items, '[]'::jsonb) AS open_guest_tasks,
             COALESCE(room_notes.items, '[]'::jsonb) AS notes,
             next_arrivals.arrival_date,
-            COALESCE(next_arrivals.arrival_date = CURRENT_DATE, FALSE) AS arrival_priority
+            COALESCE(next_arrivals.arrival_date = %s AND NOT EXISTS (
+                SELECT 1 FROM booking_events AS checkin
+                WHERE checkin.room_id = rooms.id AND checkin.event_type = 'checkin'
+                  AND (checkin.occurred_at AT TIME ZONE %s)::date = next_arrivals.arrival_date
+            ), FALSE) AS arrival_priority
         FROM rooms
         LEFT JOIN tasks AS turnover
             ON turnover.room_id = rooms.id
@@ -50,10 +57,12 @@ def list_rooms() -> list[dict[str, Any]]:
             FROM room_notes
             WHERE room_id = rooms.id
         ) AS room_notes ON TRUE
-        ORDER BY rooms.room_number
+        ORDER BY arrival_priority DESC, rooms.room_number
     """
     with connect() as connection:
-        rows = connection.execute(query).fetchall()
+        timezone = os.getenv("HOTEL_TIMEZONE", "UTC")
+        today = datetime.now(ZoneInfo(timezone)).date()
+        rows = connection.execute(query, (today, timezone)).fetchall()
 
     rooms = []
     for row in rows:
