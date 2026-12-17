@@ -3,6 +3,7 @@
 from typing import Any
 from datetime import datetime
 from zoneinfo import ZoneInfo
+from uuid import uuid4
 import os
 
 from app.db import connect
@@ -18,6 +19,42 @@ class TurnoverNotFound(Exception):
 
 class RoomConflict(Exception):
     """Raised when a room or task is not in a state that allows the action."""
+
+
+def add_room_note(room_number: int, note: str) -> dict[str, Any]:
+    with connect() as connection:
+        room = connection.execute(
+            "SELECT id FROM rooms WHERE room_number = %s", (room_number,)
+        ).fetchone()
+        if room is None:
+            raise RoomNotFound(f"Room {room_number} was not found.")
+        saved = connection.execute(
+            "INSERT INTO room_notes (room_id, note) VALUES (%s, %s) RETURNING id, note",
+            (room["id"], note.strip()),
+        ).fetchone()
+        return {"room_number": room_number, "note": saved}
+
+
+def checkin_room(room_number: int) -> dict[str, Any]:
+    """Check a guest into a ready room and record it for arrival priority."""
+    with connect() as connection:
+        room = connection.execute(
+            "SELECT id, status FROM rooms WHERE room_number = %s FOR UPDATE",
+            (room_number,),
+        ).fetchone()
+        if room is None:
+            raise RoomNotFound(f"Room {room_number} was not found.")
+        if room["status"] != "ready":
+            raise RoomConflict(f"Room {room_number} must be ready before check-in.")
+        connection.execute(
+            "INSERT INTO booking_events (room_id, event_id, event_type, occurred_at) "
+            "VALUES (%s, %s, 'checkin', NOW())",
+            (room["id"], f"staff-checkin-{uuid4()}"),
+        )
+        connection.execute(
+            "UPDATE rooms SET status = 'occupied' WHERE id = %s", (room["id"],)
+        )
+        return {"room_number": room_number, "status": "occupied"}
 
 
 def list_rooms() -> list[dict[str, Any]]:

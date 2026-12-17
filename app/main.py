@@ -20,6 +20,8 @@ from app.room_operations import (
     RoomNotFound,
     TurnoverNotFound,
     assign_cleaner,
+    add_room_note,
+    checkin_room,
     checkout_room,
     complete_turnover,
     list_rooms,
@@ -69,6 +71,18 @@ class BookingEvent(BaseModel):
 
 class ArrivalDate(BaseModel):
     arrival_date: date
+
+
+class RoomNote(BaseModel):
+    note: str = Field(min_length=1, max_length=500)
+
+    @field_validator("note")
+    @classmethod
+    def note_must_not_be_blank(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Note cannot be blank.")
+        return value
 
 
 @app.exception_handler(RequestNotFound)
@@ -160,6 +174,16 @@ def booking_event(event: BookingEvent, authorization: Annotated[str | None, Head
 @app.put("/api/rooms/{room_number}/next-arrival")
 def update_next_arrival(room_number: int, arrival: ArrivalDate) -> dict[str, Any]:
     return set_next_arrival(room_number, arrival.arrival_date)
+
+
+@app.post("/api/rooms/{room_number}/notes")
+def create_room_note(room_number: int, note: RoomNote) -> dict[str, Any]:
+    return add_room_note(room_number, note.note)
+
+
+@app.post("/api/rooms/{room_number}/checkin")
+def staff_checkin(room_number: int) -> dict[str, Any]:
+    return checkin_room(room_number)
 
 
 @app.post("/api/rooms/{room_number}/checkout")

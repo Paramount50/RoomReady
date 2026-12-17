@@ -145,8 +145,12 @@ function renderRoomDetails(room) {
       <button class="secondary-action" data-action="complete" type="button">Mark room cleaned</button>`;
   } else if (room.status === "dirty") {
     actionMarkup = "<p class=\"action-copy\">No cleaning task is listed. Ask a supervisor to check.</p>";
+  } else if (room.status === "ready") {
+    actionMarkup = `
+      <p class="action-copy">This room is ready for a guest.</p>
+      <button class="primary-button" data-action="checkin" type="button">Check in guest</button>`;
   } else {
-    actionMarkup = "<p class=\"action-copy\">This room is ready for a guest.</p>";
+    actionMarkup = "<p class=\"action-copy\">No room action is available right now.</p>";
   }
 
   roomDetails.innerHTML = `
@@ -156,10 +160,10 @@ function renderRoomDetails(room) {
         <button class="close-button" type="button" aria-label="Close room details">×</button>
       </div>
       <span class="detail-status ${room.status}"><span class="status-dot ${room.status}" aria-hidden="true"></span>${room.status}</span>
-      <section class="detail-section">
+      ${room.status === "dirty" ? `<section class="detail-section">
         <h3>Cleaning</h3>
-        ${task ? `<p>${task.assigned_cleaner ? `Cleaner: ${escapeHtml(task.assigned_cleaner)}` : "No cleaner assigned yet."}</p>` : `<p>No cleaning needed.</p>`}
-      </section>
+        ${task ? `<p>${task.assigned_cleaner ? `Cleaner: ${escapeHtml(task.assigned_cleaner)}` : "No cleaner assigned yet."}</p>` : `<p>No cleaning task is listed.</p>`}
+      </section>` : ""}
       <section class="detail-section">
         <h3>Guest requests</h3>
         ${renderList(room.open_guest_tasks || [], (item) => item.description, "No guest requests.")}
@@ -167,10 +171,18 @@ function renderRoomDetails(room) {
       <section class="detail-section">
         <h3>Notes</h3>
         ${renderList(room.notes || [], (item) => item.note, "No notes.")}
+        <form id="note-form" class="action-form detail-form">
+          <input id="room-note" name="note" maxlength="500" placeholder="Add a note" aria-label="Add a note" required>
+          <button class="secondary-action" data-action="note" type="submit">Save note</button>
+        </form>
       </section>
       <section class="detail-section">
         <h3>Next guest</h3>
-        <p>${arrivalDate ? escapeHtml(arrivalDate) : "No next guest scheduled."}${room.arrival_priority?.is_today ? " · Arrives today" : ""}</p>
+        <p>${arrivalDate ? escapeHtml(arrivalDate) : "Set an arrival date."}${room.arrival_priority?.is_today ? " · Arrives today" : ""}</p>
+        <form id="arrival-form" class="action-form detail-form">
+          <input id="arrival-date" name="arrival_date" type="date" aria-label="Arrival date" value="${arrivalDate || ""}" required>
+          <button class="secondary-action" data-action="arrival" type="submit">Save date</button>
+        </form>
       </section>
       <section class="action-panel" aria-label="Room actions">
         <h3>Room actions</h3>
@@ -182,6 +194,23 @@ function renderRoomDetails(room) {
   roomDetails.querySelector(".close-button").addEventListener("click", () => roomDialog.close());
   roomDetails.querySelector("[data-action='checkout']")?.addEventListener("click", () => {
     runAction(`/api/rooms/${room.room_number}/checkout`, "Guest checked out. Cleaning started.");
+  });
+  roomDetails.querySelector("[data-action='checkin']")?.addEventListener("click", () => {
+    runAction(`/api/rooms/${room.room_number}/checkin`, "Guest checked in.");
+  });
+  roomDetails.querySelector("#note-form")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const note = roomDetails.querySelector("#room-note").value.trim();
+    if (note) runAction(`/api/rooms/${room.room_number}/notes`, "Note saved.", { note });
+  });
+  roomDetails.querySelector("#arrival-form")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const arrivalDateValue = roomDetails.querySelector("#arrival-date").value;
+    if (arrivalDateValue) {
+      runAction(`/api/rooms/${room.room_number}/next-arrival`, "Next guest date saved.", {
+        arrival_date: arrivalDateValue,
+      }, "PUT");
+    }
   });
   roomDetails.querySelector("#cleaner-form")?.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -206,6 +235,7 @@ function setActionControlsDisabled(disabled) {
   });
   const cleanerInput = roomDetails.querySelector("#cleaner-name");
   if (cleanerInput) cleanerInput.disabled = disabled;
+  roomDetails.querySelectorAll(".detail-form input").forEach((input) => { input.disabled = disabled; });
 }
 
 function showActionMessage(message, isError = false) {
@@ -215,7 +245,7 @@ function showActionMessage(message, isError = false) {
   messageElement.classList.toggle("error", isError);
 }
 
-async function runAction(url, successMessage, body = null) {
+async function runAction(url, successMessage, body = null, method = "POST") {
   if (saving) return;
   saving = true;
   setActionControlsDisabled(true);
@@ -223,7 +253,7 @@ async function runAction(url, successMessage, body = null) {
 
   try {
     const response = await fetch(url, {
-      method: "POST",
+      method,
       headers: body ? { "Content-Type": "application/json" } : {},
       body: body ? JSON.stringify(body) : undefined,
     });
