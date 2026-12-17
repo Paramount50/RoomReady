@@ -4,15 +4,14 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f4f6f3">
-    <title>RoomReady | Staff board</title>
+    <title>Butler AI | Staff board</title>
     <link rel="stylesheet" href="/static/board.css">
     <script src="/static/board.js" defer></script>
   </head>
   <body>
     <header class="site-header">
-      <a class="brand" href="/" aria-label="RoomReady home">
-        <span class="brand-mark" aria-hidden="true">R</span>
-        <span>RoomReady</span>
+      <a class="brand" href="/" aria-label="Butler AI home">
+        <span>Butler AI</span>
       </a>
       <span class="header-label">Staff board</span>
     </header>
@@ -31,6 +30,15 @@
         <span id="board-message">Loading rooms…</span>
         <button id="retry-button" class="text-button" type="button" hidden>Try again</button>
       </div>
+
+      <section class="review-panel" aria-labelledby="review-title">
+        <div class="review-heading">
+          <div><p class="eyebrow">GUEST MESSAGES</p><h2 id="review-title">Requests to review</h2></div>
+          <button id="review-retry" class="quiet-button" type="button" hidden>Try again</button>
+        </div>
+        <p id="review-status" class="review-status" role="status" aria-live="polite">Loading requests…</p>
+        <div id="review-list" class="review-list"></div>
+      </section>
 
       <div id="room-groups" class="room-groups" hidden></div>
     </main>

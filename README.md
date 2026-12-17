@@ -28,7 +28,7 @@ Invoke-RestMethod -Method Post -Uri http://localhost:8000/api/booking-events -He
 Invoke-RestMethod -Method Put -Uri http://localhost:8000/api/rooms/101/next-arrival -ContentType 'application/json' -Body '{"arrival_date":"2027-01-10"}'
 ```
 
-Other routes: `GET /api/rooms`; `POST /api/rooms/{room}/checkout`; `POST /api/rooms/{room}/checkin`; `POST /api/rooms/{room}/notes`; `PUT /api/rooms/{room}/next-arrival`; cleaner and cleaning actions; guest form `/guest/{room}`. Guest review routes are `GET /api/guest-requests/review`, `POST /api/guest-requests/{id}/resolve`, and `POST /api/guest-tasks/{id}/complete`.
+Other routes: `GET /api/rooms`; `POST /api/rooms/{room}/checkout`; `POST /api/rooms/{room}/checkin`; `POST /api/rooms/{room}/notes`; `PUT /api/rooms/{room}/next-arrival`; cleaner and cleaning actions; guest form `/guest/{room}`. The staff board displays messages from `GET /api/guest-requests/review` with task, note, both, and close actions. Staff can mark guest tasks done from room details.
 
 ## Railway
 
