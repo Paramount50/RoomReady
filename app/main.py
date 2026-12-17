@@ -1,8 +1,10 @@
 """FastAPI routes for RoomReady."""
 
 from typing import Annotated, Any
+from pathlib import Path as FilePath
 
-from fastapi import FastAPI, Path
+from fastapi import FastAPI, Path as ApiPath
+from fastapi.staticfiles import StaticFiles
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
@@ -16,8 +18,15 @@ from app.room_operations import (
     complete_turnover,
     list_rooms,
 )
+from app.web import web_router
 
 app = FastAPI(title="RoomReady", version="0.2.0")
+app.mount(
+    "/static",
+    StaticFiles(directory=str(FilePath(__file__).parent / "static")),
+    name="static",
+)
+app.include_router(web_router)
 
 
 class CleanerAssignment(BaseModel):
@@ -69,20 +78,20 @@ def get_rooms() -> list[dict[str, Any]]:
 
 @app.post("/api/rooms/{room_number}/checkout")
 def checkout(
-    room_number: Annotated[int, Path(gt=0)],
+    room_number: Annotated[int, ApiPath(gt=0)],
 ) -> dict[str, Any]:
     return checkout_room(room_number)
 
 
 @app.post("/api/rooms/{room_number}/turnover/assign")
 def assign_room_cleaner(
-    room_number: Annotated[int, Path(gt=0)], assignment: CleanerAssignment
+    room_number: Annotated[int, ApiPath(gt=0)], assignment: CleanerAssignment
 ) -> dict[str, Any]:
     return assign_cleaner(room_number, assignment.cleaner_name)
 
 
 @app.post("/api/turnovers/{task_id}/complete")
 def mark_turnover_cleaned(
-    task_id: Annotated[int, Path(gt=0)],
+    task_id: Annotated[int, ApiPath(gt=0)],
 ) -> dict[str, Any]:
     return complete_turnover(task_id)
