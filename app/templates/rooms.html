@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f4f6f3">
+    <title>RoomReady | Staff board</title>
+    <link rel="stylesheet" href="{{ url_for('static', path='/board.css') }}">
+    <script src="{{ url_for('static', path='/board.js') }}" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="RoomReady home">
+        <span class="brand-mark" aria-hidden="true">R</span>
+        <span>RoomReady</span>
+      </a>
+      <span class="header-label">Staff board</span>
+    </header>
+
+    <main class="page-shell">
+      <section class="page-heading" aria-labelledby="page-title">
+        <div>
+          <p class="eyebrow">HOUSEKEEPING</p>
+          <h1 id="page-title">Room board</h1>
+          <p class="intro">A clear view of every room and what needs attention.</p>
+        </div>
+        <button id="refresh-button" class="quiet-button" type="button">Refresh</button>
+      </section>
+
+      <div id="board-status" class="board-status" role="status" aria-live="polite">
+        <span id="board-message">Loading rooms…</span>
+        <button id="retry-button" class="text-button" type="button" hidden>Try again</button>
+      </div>
+
+      <div id="room-groups" class="room-groups" hidden></div>
+    </main>
+
+    <dialog id="room-dialog" class="room-dialog" aria-labelledby="dialog-title">
+      <div id="room-details"></div>
+    </dialog>
+  </body>
+</html>
