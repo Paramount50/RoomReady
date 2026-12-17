@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS guest_requests (
 
 ALTER TABLE guest_requests ADD COLUMN IF NOT EXISTS submission_id UUID;
 ALTER TABLE guest_requests ADD COLUMN IF NOT EXISTS classification JSONB;
+ALTER TABLE guest_requests ADD COLUMN IF NOT EXISTS staff_seen_at TIMESTAMPTZ;
 UPDATE guest_requests SET status = 'review' WHERE status = 'open';
 CREATE UNIQUE INDEX IF NOT EXISTS guest_requests_submission_id_unique
     ON guest_requests (submission_id);

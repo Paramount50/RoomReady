@@ -13,6 +13,10 @@ const retryButton = document.querySelector("#retry-button");
 const refreshButton = document.querySelector("#refresh-button");
 const roomDialog = document.querySelector("#room-dialog");
 const roomDetails = document.querySelector("#room-details");
+const notificationPanel = document.querySelector("#ai-notification-panel");
+const notificationStatus = document.querySelector("#ai-notification-status");
+const notificationList = document.querySelector("#ai-notification-list");
+const notificationRetry = document.querySelector("#ai-notification-retry");
 const reviewStatus = document.querySelector("#review-status");
 const reviewList = document.querySelector("#review-list");
 const reviewRetry = document.querySelector("#review-retry");
@@ -21,6 +25,8 @@ let rooms = [];
 let selectedRoomNumber = null;
 let hasLoaded = false;
 let saving = false;
+let loadingNotifications = false;
+let acknowledgingNotification = false;
 
 function setBoardMessage(message, isError = false, canRetry = false) {
   boardMessage.textContent = message;
@@ -105,6 +111,68 @@ async function loadRooms() {
   } catch (error) {
     setBoardMessage(`Could not load rooms: ${error.message}`, true, true);
     if (!hasLoaded) roomGroups.hidden = true;
+  }
+}
+
+async function loadAiNotifications() {
+  if (loadingNotifications || acknowledgingNotification) return;
+  loadingNotifications = true;
+  notificationRetry.hidden = true;
+  try {
+    const response = await fetch("/api/guest-requests/notifications");
+    if (!response.ok) throw new Error(await responseError(response));
+    const notifications = await response.json();
+    notificationPanel.hidden = notifications.length === 0;
+    notificationStatus.classList.remove("error");
+    notificationStatus.textContent = notifications.length
+      ? `${notifications.length} new AI update${notifications.length === 1 ? "" : "s"} need attention.`
+      : "";
+    notificationList.innerHTML = notifications.map((item) => {
+      const classification = item.classification || {};
+      const work = [
+        ...(classification.tasks || []).map((task) => `Task: ${escapeHtml(task)}`),
+        ...(classification.notes || []).map((note) => `Note: ${escapeHtml(note)}`),
+      ];
+      return `<article class="notification-card" data-notification-id="${item.id}">
+        <div class="notification-card-heading"><strong>Room ${item.room_number}</strong><span>New AI update</span></div>
+        <p class="notification-request">Guest: “${escapeHtml(item.request_text)}”</p>
+        <ul class="notification-items">${work.map((entry) => `<li>${entry}</li>`).join("")}</ul>
+        <button class="notification-seen" data-notification-seen type="button">Mark seen</button>
+        <p class="notification-card-status" role="status" aria-live="polite"></p>
+      </article>`;
+    }).join("");
+    notificationList.querySelectorAll("[data-notification-seen]").forEach((button) => {
+      button.addEventListener("click", () => markAiNotificationSeen(button));
+    });
+  } catch (error) {
+    notificationPanel.hidden = false;
+    notificationStatus.textContent = `Could not check for AI updates: ${error.message}`;
+    notificationStatus.classList.add("error");
+    notificationRetry.hidden = false;
+  } finally {
+    loadingNotifications = false;
+  }
+}
+
+async function markAiNotificationSeen(button) {
+  if (acknowledgingNotification) return;
+  acknowledgingNotification = true;
+  const card = button.closest(".notification-card");
+  const status = card.querySelector(".notification-card-status");
+  button.disabled = true;
+  button.textContent = "Saving…";
+  try {
+    const response = await fetch(`/api/guest-requests/${card.dataset.notificationId}/seen`, {
+      method: "POST",
+    });
+    if (!response.ok) throw new Error(await responseError(response));
+    acknowledgingNotification = false;
+    await Promise.all([loadAiNotifications(), loadRooms()]);
+  } catch (error) {
+    button.disabled = false;
+    button.textContent = "Mark seen";
+    status.textContent = `Could not mark seen: ${error.message}`;
+    acknowledgingNotification = false;
   }
 }
 
@@ -364,5 +432,10 @@ roomDialog.addEventListener("click", (event) => {
 retryButton.addEventListener("click", loadRooms);
 refreshButton.addEventListener("click", loadRooms);
 reviewRetry.addEventListener("click", loadReviewRequests);
+notificationRetry.addEventListener("click", loadAiNotifications);
 loadRooms();
 loadReviewRequests();
+loadAiNotifications();
+setInterval(() => {
+  if (!document.hidden) loadAiNotifications();
+}, 15000);

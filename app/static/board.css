@@ -74,6 +74,22 @@ h1 { margin: 0; font-size: clamp(30px, 4vw, 40px); letter-spacing: -.04em; line-
 .row-chevron { color: #7d8a82; font-size: 20px; line-height: 1; }
 .empty-group { margin: 0; padding: 19px 12px; border: 1px dashed #dbe3dc; border-radius: 11px; color: var(--muted); font-size: 13px; text-align: center; }
 
+.notification-panel { margin-bottom: 22px; padding: 16px; border: 1px solid #ead5a0; border-left: 4px solid #c98b22; border-radius: 14px; background: #fff9eb; }
+.notification-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.notification-heading .eyebrow { margin-bottom: 5px; color: #8a5a13; }
+.notification-heading h2 { margin: 0; font-size: 19px; letter-spacing: -.02em; }
+.notification-status { margin: 8px 0 12px; color: #665739; font-size: 13px; }
+.notification-status.error { color: #9a352e; }
+.notification-list { display: grid; gap: 10px; }
+.notification-card { padding: 13px; border: 1px solid #efdfbd; border-radius: 10px; background: #fff; }
+.notification-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; color: #34473c; font-size: 13px; }
+.notification-card-heading span { color: #8a5a13; font-size: 11px; font-weight: 700; }
+.notification-request { margin: 9px 0; color: #536158; font-size: 13px; line-height: 1.45; }
+.notification-items { display: grid; gap: 6px; margin: 0 0 12px; padding: 0; list-style: none; }
+.notification-items li { color: #37483d; font-size: 13px; line-height: 1.4; }
+.notification-seen { min-height: 42px; padding: 0 12px; border: 1px solid #d3c092; border-radius: 8px; color: #634b1f; background: #fffaf0; font-size: 12px; font-weight: 700; }
+.notification-card-status { min-height: 0; margin: 6px 0 0; color: #9a352e; font-size: 12px; }
+
 .room-dialog { width: min(520px, calc(100vw - 24px)); max-width: none; max-height: min(90vh, 780px); padding: 0; overflow: auto; border: 1px solid #e1e8e2; border-radius: 20px; color: var(--ink); background: var(--surface); box-shadow: var(--shadow); }
 .room-dialog::backdrop { background: rgb(24 37 30 / 42%); backdrop-filter: blur(2px); }
 .dialog-content { padding: 24px; }

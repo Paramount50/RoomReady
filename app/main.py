@@ -28,8 +28,8 @@ from app.room_operations import (
 )
 from app.web import web_router
 from app.guest_requests import (
-    RequestConflict, RequestNotFound, complete_guest_task, list_review_requests,
-    resolve_request, submit_request,
+    RequestConflict, RequestNotFound, complete_guest_task, list_ai_notifications,
+    list_review_requests, mark_ai_notification_seen, resolve_request, submit_request,
 )
 from app.booking_events import receive_booking_event
 from app.arrivals import set_next_arrival
@@ -150,6 +150,16 @@ def create_guest_request(request: GuestMessage) -> dict[str, Any]:
 @app.get("/api/guest-requests/review")
 def get_review_requests() -> list[dict[str, Any]]:
     return list_review_requests()
+
+
+@app.get("/api/guest-requests/notifications")
+def get_ai_notifications() -> list[dict[str, Any]]:
+    return list_ai_notifications()
+
+
+@app.post("/api/guest-requests/{request_id}/seen")
+def acknowledge_ai_notification(request_id: int) -> dict[str, Any]:
+    return mark_ai_notification_seen(request_id)
 
 
 @app.post("/api/guest-requests/{request_id}/resolve")
