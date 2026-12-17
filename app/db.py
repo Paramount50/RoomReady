@@ -3,6 +3,7 @@
 import os
 
 import psycopg
+from psycopg.rows import dict_row
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -18,4 +19,4 @@ def database_url() -> str:
 
 def connect():
     """Open a psycopg 3 connection using the configured URL."""
-    return psycopg.connect(database_url())
+    return psycopg.connect(database_url(), row_factory=dict_row)
