@@ -104,6 +104,9 @@ h1 { margin: 0; font-size: clamp(30px, 4vw, 40px); letter-spacing: -.04em; line-
 .guest-task-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .done-button { flex: 0 0 auto; min-height: 44px; padding: 0 10px; border: 1px solid #cbd8ce; border-radius: 8px; color: #315642; background: white; font-size: 12px; font-weight: 700; }
 .done-button:hover:not(:disabled) { background: #edf5ef; }
+.guest-request-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.guest-request-heading h3 { margin-bottom: 10px; }
+.guest-form-link { display: inline-flex; min-height: 40px; align-items: center; padding: 0 11px; margin-bottom: 8px; border: 1px solid #cfdbd1; border-radius: 8px; color: #315642; background: white; font-size: 12px; font-weight: 700; text-decoration: none; }
 .review-panel { margin-top: 34px; padding-top: 26px; border-top: 1px solid var(--line); }
 .review-heading { display: flex; align-items: end; justify-content: space-between; gap: 16px; }
 .review-heading .eyebrow { margin-bottom: 6px; }

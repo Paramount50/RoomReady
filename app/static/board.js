@@ -233,7 +233,7 @@ function renderRoomDetails(room) {
         ${task ? `<p>${task.assigned_cleaner ? `Cleaner: ${escapeHtml(task.assigned_cleaner)}` : "No cleaner assigned yet."}</p>` : `<p>No cleaning task is listed.</p>`}
       </section>` : ""}
       ${room.status === "occupied" ? `<section class="detail-section">
-        <h3>Guest requests</h3>
+        <div class="guest-request-heading"><h3>Guest requests</h3><a class="guest-form-link" href="/guest/${room.room_number}">Open guest form</a></div>
         ${renderGuestTasks(room.open_guest_tasks || [])}
       </section>` : ""}
       <section class="detail-section">
