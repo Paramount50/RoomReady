@@ -57,6 +57,13 @@ python -m pytest -q
 - `app/setup_db.py`: creates the database if needed, applies the schema, and seeds rooms.
 - `tests/test_room_operations.py`: focused tests for transitions, retries, rejected actions, and cleaner input.
 
+## Staff board file map
+
+- `app/templates/rooms.html`: page shell and initial loading, error, and retry controls.
+- `app/static/board.css`: desktop and phone layout, room rows, and room details dialog.
+- `app/static/board.js`: room grouping, detail rendering, refresh behavior, and checkout, cleaner, and cleaning actions.
+- `app/web.py`: Jinja2 page route. API routes remain in `app/main.py`; their database behavior stays in `app/room_operations.py`.
+
 ## Database tables
 
 - `rooms`: unique room number and `occupied`, `dirty`, or `ready` status.
