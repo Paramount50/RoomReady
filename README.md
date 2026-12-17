@@ -32,7 +32,7 @@ Other routes: `GET /api/rooms`; `POST /api/rooms/{room}/checkout`; `POST /api/ro
 
 ## Railway
 
-Deploy the app service with the included `railway.toml` start and pre-deploy commands. The pre-deploy command applies schema changes, including the AI notification acknowledgement field, before the app starts. Add a PostgreSQL service and set app `DATABASE_URL` using Railway's Postgres reference variable. Set `BOOKING_WEBHOOK_TOKEN`, `HOTEL_TIMEZONE`, and optionally `GEMINI_API_KEY` as service variables. Locally, use `python -m app.setup_db` to create the database if needed, then initialize it.
+Deploy the app service with the included `railway.toml` start and pre-deploy commands. The pre-deploy command applies idempotent schema updates and seeds rooms before the app starts. Add a PostgreSQL service and set app `DATABASE_URL` using Railway's Postgres reference variable. Set `BOOKING_WEBHOOK_TOKEN`, `HOTEL_TIMEZONE`, and optionally `GEMINI_API_KEY` as service variables. Locally, use `python -m app.setup_db` to create the database if needed, then initialize it.
 
 ## Interview file map
 

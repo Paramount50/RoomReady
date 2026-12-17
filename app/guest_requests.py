@@ -169,7 +169,6 @@ def list_ai_notifications() -> list[dict]:
             guest_requests.created_at
             FROM guest_requests JOIN rooms ON rooms.id = guest_requests.room_id
             WHERE guest_requests.status = 'auto_processed'
-              AND guest_requests.staff_seen_at IS NULL
               AND (
                 jsonb_array_length(guest_requests.classification->'tasks') > 0
                 OR jsonb_array_length(guest_requests.classification->'notes') > 0
@@ -182,9 +181,8 @@ def mark_ai_notification_seen(request_id: int) -> dict:
     """Acknowledge an AI update; repeated acknowledgements are safe."""
     with connect() as connection:
         updated = connection.execute(
-            """UPDATE guest_requests SET staff_seen_at = NOW()
+            """UPDATE guest_requests SET status = 'acknowledged'
             WHERE id = %s AND status = 'auto_processed'
-              AND staff_seen_at IS NULL
             RETURNING id""",
             (request_id,),
         ).fetchone()
@@ -192,14 +190,16 @@ def mark_ai_notification_seen(request_id: int) -> dict:
             return {"id": request_id, "seen": True, "already_seen": False}
 
         existing = connection.execute(
-            "SELECT status, staff_seen_at FROM guest_requests WHERE id = %s",
+            "SELECT status FROM guest_requests WHERE id = %s",
             (request_id,),
         ).fetchone()
         if existing is None:
             raise RequestNotFound(f"Guest request {request_id} was not found.")
+        if existing["status"] == "acknowledged":
+            return {"id": request_id, "seen": True, "already_seen": True}
         if existing["status"] != "auto_processed":
             raise RequestConflict("This request does not have an AI update to acknowledge.")
-        return {"id": request_id, "seen": True, "already_seen": True}
+        raise RequestConflict("This request could not be acknowledged. Please retry.")
 
 
 def resolve_request(
