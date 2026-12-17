@@ -47,7 +47,13 @@ def initialize_schema() -> None:
 
 
 def main() -> None:
-    create_database_if_missing()
+    # Railway's provisioned database already exists; only create one when PostgreSQL
+    # explicitly reports that the configured database name is missing.
+    try:
+        with connect():
+            pass
+    except psycopg.errors.InvalidCatalogName:
+        create_database_if_missing()
     initialize_schema()
     print("RoomReady database and schema are ready.")
 

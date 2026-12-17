@@ -12,10 +12,10 @@ pip install -r requirements-dev.txt
 Copy-Item .env.example .env
 notepad .env
 python -m app.setup_db
-python -m uvicorn app.main:app --reload
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8765
 ```
 
-Set `DATABASE_URL` in `.env` to your local PostgreSQL database. Optional settings: `BOOKING_WEBHOOK_TOKEN` protects the booking endpoint; `HOTEL_TIMEZONE` is an IANA zone such as `America/New_York`; `GEMINI_API_KEY` enables optional AI sorting. Keep secrets out of source control. Open `http://127.0.0.1:8000`; API docs are at `/docs`.
+Set `DATABASE_URL` in `.env` to your local PostgreSQL database. When connecting locally to Railway PostgreSQL, use its public TCP proxy URL, not the private `*.railway.internal` hostname. Keep the URL secret. Optional settings: `BOOKING_WEBHOOK_TOKEN` protects the booking endpoint; `HOTEL_TIMEZONE` is an IANA zone such as `America/New_York`; `GEMINI_API_KEY` enables optional AI sorting. Keep secrets out of source control. Open `http://127.0.0.1:8765`; API docs are at `/docs`.
 
 ## APIs
 
