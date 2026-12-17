@@ -232,10 +232,10 @@ function renderRoomDetails(room) {
         <h3>Cleaning</h3>
         ${task ? `<p>${task.assigned_cleaner ? `Cleaner: ${escapeHtml(task.assigned_cleaner)}` : "No cleaner assigned yet."}</p>` : `<p>No cleaning task is listed.</p>`}
       </section>` : ""}
-      <section class="detail-section">
+      ${room.status === "occupied" ? `<section class="detail-section">
         <h3>Guest requests</h3>
         ${renderGuestTasks(room.open_guest_tasks || [])}
-      </section>
+      </section>` : ""}
       <section class="detail-section">
         <h3>Notes</h3>
         ${renderList(room.notes || [], (item) => item.note, "No notes.")}
