@@ -349,7 +349,10 @@ function renderRoomDetails(room) {
         <h3>Next guest</h3>
         <p>${arrivalDate ? `Guest arriving ${escapeHtml(formatArrivalDate(arrivalDate, true))}${room.arrival_priority?.is_today ? " · Arrives today" : ""}` : "No guest arrival scheduled."}</p>
         <form id="arrival-form" class="action-form detail-form">
-          <input id="arrival-date" name="arrival_date" type="date" aria-label="Arrival date" value="${arrivalDate || ""}" required>
+          <label class="arrival-field">
+            <input id="arrival-date" name="arrival_date" type="date" aria-label="Arrival date" value="${arrivalDate || ""}" required>
+            <span aria-hidden="true">Select arrival date</span>
+          </label>
           <button class="secondary-action" data-action="arrival" type="submit">Save date</button>
         </form>
       </section>` : ""}
