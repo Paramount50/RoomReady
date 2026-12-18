@@ -345,14 +345,14 @@ function renderRoomDetails(room) {
           <button class="secondary-action" data-action="note" type="submit">Save note</button>
         </form>
       </section>
-      <section class="detail-section">
+      ${room.status !== "occupied" ? `<section class="detail-section">
         <h3>Next guest</h3>
         <p>${arrivalDate ? `Guest arriving ${escapeHtml(formatArrivalDate(arrivalDate, true))}${room.arrival_priority?.is_today ? " · Arrives today" : ""}` : "No guest arrival scheduled."}</p>
         <form id="arrival-form" class="action-form detail-form">
           <input id="arrival-date" name="arrival_date" type="date" aria-label="Arrival date" value="${arrivalDate || ""}" required>
           <button class="secondary-action" data-action="arrival" type="submit">Save date</button>
         </form>
-      </section>
+      </section>` : ""}
       <section class="action-panel" aria-label="Room actions">
         <h3>Room actions</h3>
         ${actionMarkup}
