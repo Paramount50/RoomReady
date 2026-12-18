@@ -113,6 +113,10 @@ h1 { margin: 0; font-size: clamp(30px, 4vw, 40px); letter-spacing: -.04em; line-
 .action-form input { min-width: 0; flex: 1; height: 46px; padding: 0 11px; border: 1px solid #cfd9d1; border-radius: 9px; color: var(--ink); background: white; }
 .primary-button, .secondary-action { width: 100%; min-height: 48px; padding: 0 14px; border: 0; border-radius: 10px; color: white; background: var(--green); font-size: 14px; font-weight: 700; }
 .action-form .primary-button { width: auto; flex: 0 0 auto; }
+.cleaner-form { flex-direction: column; gap: 12px; }
+.cleaner-form input { flex: none; width: 100%; height: 52px; font-size: 16px; }
+.cleaner-form .primary-button { width: 100%; }
+.action-panel + .detail-section { margin-top: 20px; }
 .detail-form { margin-top: 11px; }
 .arrival-field { position: relative; flex: 1; min-width: 0; height: 48px; border: 1px solid #cfd9d1; border-radius: 9px; background: white; }
 /* Keep the native picker tappable while rendering its value consistently on Safari. */

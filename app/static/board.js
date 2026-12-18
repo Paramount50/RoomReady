@@ -307,7 +307,7 @@ function renderRoomDetails(room) {
   } else if (room.status === "dirty" && task) {
     actionMarkup = `
       <p class="action-copy">${task.assigned_cleaner ? `Cleaner: ${escapeHtml(task.assigned_cleaner)}. Change the name to reassign.` : "Choose a cleaner for this room."}</p>
-      <form id="cleaner-form" class="action-form">
+      <form id="cleaner-form" class="action-form cleaner-form">
         <input id="cleaner-name" name="cleaner_name" maxlength="120" placeholder="Cleaner name" aria-label="Cleaner name" value="${escapeHtml(task.assigned_cleaner || "")}" required>
         <button class="primary-button" data-action="assign" type="submit">${task.assigned_cleaner ? "Update cleaner" : "Assign cleaner"}</button>
       </form>
@@ -322,6 +322,13 @@ function renderRoomDetails(room) {
     actionMarkup = "<p class=\"action-copy\">No room action is available right now.</p>";
   }
 
+  const actionsSection = `
+    <section class="action-panel" aria-label="Room actions">
+      <h3>${room.status === "dirty" ? "Cleaning" : "Room actions"}</h3>
+      ${actionMarkup}
+      <p id="action-message" class="action-message" role="status" aria-live="polite"></p>
+    </section>`;
+
   roomDetails.innerHTML = `
     <div class="dialog-content">
       <div class="dialog-topline">
@@ -329,10 +336,7 @@ function renderRoomDetails(room) {
         <button class="close-button" type="button" aria-label="Close room details">×</button>
       </div>
       <span class="detail-status ${room.status}"><span class="status-dot ${room.status}" aria-hidden="true"></span>${room.status}</span>
-      ${room.status === "dirty" ? `<section class="detail-section">
-        <h3>Cleaning</h3>
-        ${task ? `<p>${task.assigned_cleaner ? `Cleaner: ${escapeHtml(task.assigned_cleaner)}` : "No cleaner assigned yet."}</p>` : `<p>No cleaning task is listed.</p>`}
-      </section>` : ""}
+      ${room.status === "dirty" ? actionsSection : ""}
       ${room.status === "occupied" ? `<section class="detail-section">
         <div class="guest-request-heading"><h3>Guest requests</h3><a class="guest-form-link" href="/guest/${room.room_number}">Open guest form</a></div>
         ${renderGuestTasks(room.open_guest_tasks || [])}
@@ -357,11 +361,7 @@ function renderRoomDetails(room) {
         </form>
         <button class="clear-arrival" data-action="clear-arrival" type="button">Clear date</button>
       </section>` : ""}
-      <section class="action-panel" aria-label="Room actions">
-        <h3>Room actions</h3>
-        ${actionMarkup}
-        <p id="action-message" class="action-message" role="status" aria-live="polite"></p>
-      </section>
+      ${room.status !== "dirty" ? actionsSection : ""}
     </div>`;
 
   roomDetails.querySelector(".close-button").addEventListener("click", () => roomDialog.close());
