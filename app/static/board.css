@@ -179,3 +179,9 @@ button:disabled, input:disabled { cursor: wait; opacity: .62; }
   .action-form { flex-direction: column; }
   .action-form .primary-button { width: 100%; }
 }
+
+@media (max-width: 520px) {
+  .detail-form { flex-direction: column; gap: 12px; margin-top: 14px; }
+  .detail-form input { flex: none; width: 100%; min-height: 48px; font-size: 16px; }
+  .detail-form .secondary-action { width: 100%; min-height: 48px; }
+}

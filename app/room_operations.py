@@ -69,17 +69,21 @@ def list_rooms() -> list[dict[str, Any]]:
             COALESCE(guest_tasks.items, '[]'::jsonb) AS open_guest_tasks,
             COALESCE(room_notes.items, '[]'::jsonb) AS notes,
             next_arrivals.arrival_date,
-            COALESCE(next_arrivals.arrival_date = %s AND NOT EXISTS (
-                SELECT 1 FROM booking_events AS checkin
-                WHERE checkin.room_id = rooms.id AND checkin.event_type = 'checkin'
-                  AND (checkin.occurred_at AT TIME ZONE %s)::date = next_arrivals.arrival_date
-            ), FALSE) AS arrival_priority
+            COALESCE(next_arrivals.arrival_date = %s, FALSE) AS arrival_priority
         FROM rooms
         LEFT JOIN tasks AS turnover
             ON turnover.room_id = rooms.id
             AND turnover.task_type = 'turnover'
             AND turnover.completed = FALSE
         LEFT JOIN next_arrivals ON next_arrivals.room_id = rooms.id
+            -- A staff check-in consumes the scheduled arrival even for an early guest.
+            AND NOT EXISTS (
+                SELECT 1 FROM booking_events AS checkin
+                WHERE checkin.room_id = rooms.id AND checkin.event_type = 'checkin'
+                  AND checkin.occurred_at >= next_arrivals.updated_at
+                  AND (checkin.event_id LIKE 'staff-checkin-%%'
+                       OR (checkin.occurred_at AT TIME ZONE %s)::date = next_arrivals.arrival_date)
+            )
         LEFT JOIN LATERAL (
             SELECT jsonb_agg(jsonb_build_object(
                 'id', id, 'description', description
