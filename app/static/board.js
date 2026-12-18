@@ -349,12 +349,13 @@ function renderRoomDetails(room) {
         <h3>Next guest</h3>
         <p>${arrivalDate ? `Guest arriving ${escapeHtml(formatArrivalDate(arrivalDate, true))}${room.arrival_priority?.is_today ? " · Arrives today" : ""}` : "No guest arrival scheduled."}</p>
         <form id="arrival-form" class="action-form detail-form">
-          <label class="arrival-field">
-            <input id="arrival-date" name="arrival_date" type="date" aria-label="Arrival date" value="${arrivalDate || ""}" required>
+          <label class="arrival-field ${arrivalDate ? "has-date" : ""}">
+            <input id="arrival-date" name="arrival_date" type="date" aria-label="Arrival date" value="${arrivalDate || ""}">
             <span aria-hidden="true">Select arrival date</span>
           </label>
           <button class="secondary-action" data-action="arrival" type="submit">Save date</button>
         </form>
+        ${arrivalDate ? '<button class="clear-arrival" data-action="clear-arrival" type="button">Clear date</button>' : ""}
       </section>` : ""}
       <section class="action-panel" aria-label="Room actions">
         <h3>Room actions</h3>
@@ -382,7 +383,17 @@ function renderRoomDetails(room) {
       runAction(`/api/rooms/${room.room_number}/next-arrival`, "Next guest date saved.", {
         arrival_date: arrivalDateValue,
       }, "PUT");
+    } else if (arrivalDate) {
+      runAction(`/api/rooms/${room.room_number}/next-arrival`, "Next guest date cleared.", null, "DELETE");
+    } else {
+      showActionMessage("Select an arrival date to save.", true);
     }
+  });
+  roomDetails.querySelector("#arrival-date")?.addEventListener("change", (event) => {
+    event.target.closest(".arrival-field").classList.toggle("has-date", Boolean(event.target.value));
+  });
+  roomDetails.querySelector("[data-action='clear-arrival']")?.addEventListener("click", () => {
+    runAction(`/api/rooms/${room.room_number}/next-arrival`, "Next guest date cleared.", null, "DELETE");
   });
   roomDetails.querySelector("#cleaner-form")?.addEventListener("submit", (event) => {
     event.preventDefault();

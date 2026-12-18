@@ -32,7 +32,7 @@ from app.guest_requests import (
     list_review_requests, mark_ai_notification_seen, resolve_request, submit_request,
 )
 from app.booking_events import receive_booking_event
-from app.arrivals import set_next_arrival
+from app.arrivals import clear_next_arrival, set_next_arrival
 
 app = FastAPI(title="RoomReady", version="0.2.0")
 app.mount(
@@ -184,6 +184,11 @@ def booking_event(event: BookingEvent, authorization: Annotated[str | None, Head
 @app.put("/api/rooms/{room_number}/next-arrival")
 def update_next_arrival(room_number: int, arrival: ArrivalDate) -> dict[str, Any]:
     return set_next_arrival(room_number, arrival.arrival_date)
+
+
+@app.delete("/api/rooms/{room_number}/next-arrival")
+def remove_next_arrival(room_number: int) -> dict[str, Any]:
+    return clear_next_arrival(room_number)
 
 
 @app.post("/api/rooms/{room_number}/notes")

@@ -115,9 +115,10 @@ h1 { margin: 0; font-size: clamp(30px, 4vw, 40px); letter-spacing: -.04em; line-
 .action-form .primary-button { width: auto; flex: 0 0 auto; }
 .detail-form { margin-top: 11px; }
 .arrival-field { position: relative; flex: 1; min-width: 0; }
-.arrival-field input { display: block; width: 100%; max-width: 100%; appearance: none; -webkit-appearance: none; background-color: white; }
+.arrival-field input { display: block; width: 100%; max-width: 100%; text-align: center; appearance: none; -webkit-appearance: none; background-color: white; }
 .arrival-field span { display: none; }
-.arrival-field input:invalid:not(:focus) + span { display: flex; position: absolute; inset: 1px 2em 1px 1px; align-items: center; padding-left: 10px; background: white; border-radius: 8px; color: var(--muted); pointer-events: none; }
+.arrival-field:not(.has-date) input:not(:focus) + span { display: flex; position: absolute; inset: 1px 2em 1px 1px; align-items: center; padding-left: 10px; background: white; border-radius: 8px; color: var(--muted); pointer-events: none; }
+.clear-arrival { display: block; min-height: 44px; padding: 0 8px; border: 0; color: var(--muted); background: transparent; font-size: 13px; text-decoration: underline; }
 .detail-form .secondary-action { width: auto; min-height: 44px; margin: 0; flex: 0 0 auto; }
 .guest-task-list { gap: 7px; margin-top: 12px; }
 .guest-task-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -186,6 +187,7 @@ button:disabled, input:disabled { cursor: wait; opacity: .62; }
 
 @media (max-width: 520px) {
   .detail-form { flex-direction: column; gap: 12px; margin-top: 14px; }
+  .arrival-field { flex: none; width: 100%; max-width: 100%; }
   .detail-form input { flex: none; width: 100%; min-height: 48px; font-size: 16px; }
   .detail-form .secondary-action { width: 100%; min-height: 48px; }
 }
